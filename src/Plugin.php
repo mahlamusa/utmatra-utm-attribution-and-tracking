@@ -5,7 +5,7 @@
  * @since 1.0.0
  * @since 1.1.0 Wires the abilities registrar.
  * @since 1.1.0 Grants the custom capabilities on activation and upgrade.
- * @since 1.1.0 Registers the public lead action.
+ * @since 1.1.0 Registers the public lead action and lets Utmatra users into wp-admin on WooCommerce sites.
  *
  * @package Utmatra
  */
@@ -28,6 +28,7 @@ use Utmatra\Admin\Dashboard;
 use Utmatra\Admin\DashboardWidget;
 use Utmatra\Admin\RestController;
 use Utmatra\Integrations\WooCommerce;
+use Utmatra\Integrations\WooCommerceAdminAccess;
 use Utmatra\Integrations\Forms\Bricks;
 use Utmatra\Integrations\Forms\ContactForm7;
 use Utmatra\Integrations\Forms\Elementor;
@@ -85,7 +86,7 @@ class Plugin {
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Registers the schedule-heal hook.
-	 * @since 1.1.0 Hooks the abilities registrar, the capabilities upgrade (ahead of the schema upgrade) and the public lead action.
+	 * @since 1.1.0 Hooks the abilities registrar, the capabilities upgrade (ahead of the schema upgrade), the public lead action and the WooCommerce admin access filter.
 	 * @return void
 	 */
 	private function init_hooks(): void {
@@ -150,6 +151,10 @@ class Plugin {
 		// priority 10 and Woo may load after us, so defer the class_exists
 		// check to priority 20 — maybe_init() adds zero hooks without Woo.
 		add_action( 'plugins_loaded', array( WooCommerce::class, 'maybe_init' ), 20 );
+
+		// Let Utmatra users past WooCommerce's wp-admin redirect, same
+		// deferred detection.
+		add_action( 'plugins_loaded', array( WooCommerceAdminAccess::class, 'maybe_init' ), 20 );
 
 		// Form plugin adapters — same deferred detection as WooCommerce;
 		// each maybe_init() adds zero hooks when its plugin is absent.
