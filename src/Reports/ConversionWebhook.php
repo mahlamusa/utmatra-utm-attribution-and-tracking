@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * ConversionWebhook
  *
  * @since 1.0.0
- * @since 1.1.0 Removes WooCommerce order keys from the order and lead payloads.
+ * @since 1.1.0 Removes WooCommerce order keys from the order and lead payloads, and adds run_test() to tell a refused test from a failed delivery.
  */
 class ConversionWebhook {
 
