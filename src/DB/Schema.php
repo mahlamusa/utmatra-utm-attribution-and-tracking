@@ -46,6 +46,21 @@ class Schema {
 	}
 
 	/**
+	 * Whether this site has a recorded events-table version.
+	 *
+	 * True on any site where an earlier Utmatra load ran install(), so it
+	 * tells a site that already ran the plugin from a fresh one when read
+	 * before install() runs in the current request.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return bool
+	 */
+	public static function is_installed(): bool {
+		return false !== get_option( self::DB_VERSION_OPTION );
+	}
+
+	/**
 	 * Returns the fully-qualified table name.
 	 *
 	 * @since 1.0.0

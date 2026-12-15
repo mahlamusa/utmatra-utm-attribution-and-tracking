@@ -561,10 +561,10 @@ class Tracker {
 	 * traffic out of the stats; they still receive the redirect.
 	 * Return `true` from the `utmatra_track_logged_in_users` filter to override.
 	 *
-	 * @since 1.1.0 Split out of should_track() so administrators are redirected but not recorded.
+	 * @since 1.1.0 Split out of should_track() so administrators are redirected but not recorded; public so the beacon enqueue shares it.
 	 * @return bool
 	 */
-	private static function should_record_user(): bool {
+	public static function should_record_user(): bool {
 		if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 			/**
 			 * Whether to track clicks from logged-in administrators.

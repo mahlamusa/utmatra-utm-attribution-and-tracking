@@ -324,7 +324,8 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 if ( ! function_exists( 'sanitize_title' ) ) {
 	/**
 	 * Stub of sanitize_title(): lowercases, percent-encodes non-ASCII bytes
-	 * the way utf8_uri_encode() does and dashes everything else.
+	 * the way utf8_uri_encode() does, dashes everything else and collapses
+	 * dash runs.
 	 *
 	 * @since 1.1.0
 	 *
@@ -342,6 +343,7 @@ if ( ! function_exists( 'sanitize_title' ) ) {
 			$title
 		);
 		$title = (string) preg_replace( '/[^%a-z0-9_\-]+/', '-', $title );
+		$title = (string) preg_replace( '/-+/', '-', $title );
 		return trim( $title, '-' );
 	}
 }
@@ -1016,10 +1018,12 @@ require_once $utmatra_src . 'Services/Support/DateRange.php';
 require_once $utmatra_src . 'Services/Support/InputValue.php';
 require_once $utmatra_src . 'Services/Support/OptionLock.php';
 require_once $utmatra_src . 'Services/Support/UtmNormalizer.php';
+require_once $utmatra_src . 'Services/Support/OrderKeyStripper.php';
 require_once $utmatra_src . 'Services/LinkValidator.php';
 require_once $utmatra_src . 'Services/PresetsService.php';
 require_once $utmatra_src . 'Services/LinksService.php';
 require_once $utmatra_src . 'Rest/Controllers/RequestInput.php';
+require_once $utmatra_src . 'Rest/Controllers/RouteArgs.php';
 require_once $utmatra_src . 'Rest/Controllers/LinksController.php';
 require_once $utmatra_src . 'Rest/Controllers/PresetsController.php';
 require_once $utmatra_src . 'Services/SettingsService.php';
@@ -1030,6 +1034,7 @@ require_once $utmatra_src . 'Services/StatsBreakdowns.php';
 require_once $utmatra_src . 'Services/StatsService.php';
 require_once $utmatra_src . 'Rest/Controllers/StatsController.php';
 require_once $utmatra_src . 'Services/EventsService.php';
+require_once $utmatra_src . 'Services/EventsExportService.php';
 require_once $utmatra_src . 'Rest/Controllers/EventsController.php';
 require_once $utmatra_src . 'Services/NotificationsService.php';
 require_once $utmatra_src . 'Rest/Controllers/NotificationsController.php';

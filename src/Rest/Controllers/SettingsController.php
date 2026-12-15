@@ -9,6 +9,8 @@
 
 namespace Utmatra\Rest\Controllers;
 
+use Utmatra\Admin\RestController;
+use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Services\SettingsService;
 use Utmatra\Services\Support\ResultAdapter;
 use WP_Error;
@@ -21,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * SettingsController
  *
  * Passes the sent settings to SettingsService and returns its Result as
- * the REST response. The route itself is registered by RestController.
+ * the REST response. The route is registered by register_routes().
  *
  * @since 1.1.0
  */
@@ -47,6 +49,65 @@ class SettingsController {
 		'custom_params',
 		'allow_agent_settings',
 	);
+
+	/**
+	 * Register POST utmatra/v1/settings.
+	 *
+	 * Called by RestController::register_routes() on `rest_api_init`.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'utmatra/v1',
+			'/settings',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'save_settings' ),
+				'permission_callback' => array( RestController::class, 'check_settings_permission' ),
+				'args'                => array(
+					'retention_days'       => array(
+						'sanitize_callback' => 'absint',
+					),
+					'weekly_email'         => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'cookie_days'          => array(
+						'sanitize_callback' => 'absint',
+					),
+					'webhook_url'          => array(
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'webhook_preset'       => array(
+						'sanitize_callback' => 'sanitize_key',
+						'validate_callback' => static function ( $value ) {
+							return in_array( $value, ConversionWebhook::PRESETS, true );
+						},
+					),
+					'webhook_orders'       => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'webhook_leads'        => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'consent_category'     => array(
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'track_visits'         => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'custom_params'        => array(
+						'sanitize_callback' => array( self::class, 'sanitize_custom_params' ),
+					),
+					'allow_agent_settings' => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+				),
+			)
+		);
+	}
 
 	/**
 	 * POST utmatra/v1/settings

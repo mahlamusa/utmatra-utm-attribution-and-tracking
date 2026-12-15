@@ -41,7 +41,7 @@ Self-hosted UTM and campaign tracking for WordPress: short links, QR codes, firs
 
 ## AI agents and WordPress Abilities
 
-Utmatra registers its features with the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) (core since WordPress 6.9), in the `utmatra` category. AI agents reach them over the `wp-abilities/v1` REST namespace or through the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter), which Utmatra does not bundle. Abilities run as the authenticated user, with the same capability checks and sanitising as the dashboard. Core picks the HTTP method of `/wp-abilities/v1/abilities/<id>/run` from the annotations: GET for read abilities and DELETE for `utmatra/update-settings` (destructive and idempotent), both taking `input[...]` query arguments, and POST with a JSON `input` for the rest.
+Utmatra registers its features with the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/) (core since WordPress 6.9), in the `utmatra` category. AI agents reach them over the `wp-abilities/v1` REST namespace or through the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter), which Utmatra does not bundle. Abilities run as the authenticated user, with the same capability checks and sanitising as the dashboard. Core picks the HTTP method of `/wp-abilities/v1/abilities/<id>/run` from the annotations: GET with `input[...]` query arguments for read abilities, and POST with a JSON `input` for the rest, including `utmatra/update-settings`.
 
 | Ability | Capability | Read-only | Destructive | MCP public |
 | --- | --- | --- | --- | --- |
