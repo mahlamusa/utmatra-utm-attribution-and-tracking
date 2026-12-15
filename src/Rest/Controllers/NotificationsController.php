@@ -9,6 +9,7 @@
 
 namespace Utmatra\Rest\Controllers;
 
+use Utmatra\Admin\RestController;
 use Utmatra\Services\NotificationsService;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -19,11 +20,50 @@ defined( 'ABSPATH' ) || exit;
  * NotificationsController
  *
  * Passes the route arguments to NotificationsService and returns its
- * `{ sent }` body. The routes themselves are registered by RestController.
+ * `{ sent }` body. The routes are registered by register_routes().
  *
  * @since 1.1.0
  */
 class NotificationsController {
+
+	/**
+	 * Register POST utmatra/v1/test-email and POST utmatra/v1/test-webhook.
+	 *
+	 * Called by RestController::register_routes() on `rest_api_init`.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'utmatra/v1',
+			'/test-email',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'send_test_email' ),
+				'permission_callback' => array( RestController::class, 'check_settings_permission' ),
+			)
+		);
+
+		register_rest_route(
+			'utmatra/v1',
+			'/test-webhook',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'send_test_webhook' ),
+				'permission_callback' => array( RestController::class, 'check_settings_permission' ),
+				'args'                => array(
+					'preset' => array(
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'leads'  => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+				),
+			)
+		);
+	}
 
 	/**
 	 * POST utmatra/v1/test-email — send the weekly summary now.
