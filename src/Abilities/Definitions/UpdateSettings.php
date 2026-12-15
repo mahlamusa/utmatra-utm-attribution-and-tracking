@@ -73,7 +73,10 @@ class UpdateSettings implements AbilityDefinition {
 				'annotations'  => array(
 					'readonly'    => false,
 					'destructive' => true,
-					'idempotent'  => true,
+					// Not idempotent: core runs destructive and idempotent
+					// abilities over DELETE with query string input, and
+					// this one needs POST with a JSON body.
+					'idempotent'  => false,
 				),
 				'mcp'          => array( 'public' => false ),
 			),
@@ -180,7 +183,9 @@ class UpdateSettings implements AbilityDefinition {
 			);
 		}
 
-		// Same sanitising as the REST route's argument.
+		// Same sanitize_text_field() as the REST route applies to a string
+		// value; the route also accepts a list of names, the schema here
+		// accepts only a string.
 		if ( isset( $input['custom_params'] ) ) {
 			$input['custom_params'] = sanitize_text_field( $input['custom_params'] );
 		}

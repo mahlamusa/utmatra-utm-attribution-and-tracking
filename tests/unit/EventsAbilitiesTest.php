@@ -49,6 +49,22 @@ return array(
 		utmatra_assert_same( 30, $properties['period']['default'] );
 	},
 
+	'list events declares the page and per page range' => static function () {
+		$properties = ( new ListEvents() )->args()['input_schema']['properties'];
+		utmatra_assert_same( 1, $properties['page']['minimum'] );
+		utmatra_assert_false( isset( $properties['page']['maximum'] ) );
+		utmatra_assert_same( 1, $properties['per_page']['minimum'] );
+		utmatra_assert_same( 200, $properties['per_page']['maximum'] );
+		utmatra_assert_same( 50, $properties['per_page']['default'] );
+	},
+
+	'export declares the limit range'                   => static function () {
+		$limit = ( new ExportEvents() )->args()['input_schema']['properties']['limit'];
+		utmatra_assert_same( 1, $limit['minimum'] );
+		utmatra_assert_same( 2000, $limit['maximum'] );
+		utmatra_assert_same( 500, $limit['default'] );
+	},
+
 	'list events channel enum lists every channel slug' => static function () {
 		$channel = ( new ListEvents() )->args()['input_schema']['properties']['channel'];
 		utmatra_assert_same( array_merge( array( '' ), TrafficSource::CHANNELS ), $channel['enum'] );

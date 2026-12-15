@@ -28,6 +28,15 @@ defined( 'ABSPATH' ) || exit;
 class JourneysService {
 
 	/**
+	 * Largest journeys page size.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var int
+	 */
+	public const MAX_PER_PAGE = 100;
+
+	/**
 	 * Conversions with their preceding touches, newest first.
 	 *
 	 * One row per conversion that carries a visitor id, with the visitor's
@@ -53,7 +62,7 @@ class JourneysService {
 
 		$where = DateRange::where_from_args( $args );
 
-		$per_page = min( 100, max( 1, absint( $args['per_page'] ?? 50 ) ) );
+		$per_page = min( self::MAX_PER_PAGE, max( 1, absint( $args['per_page'] ?? 50 ) ) );
 		$page     = max( 1, absint( $args['page'] ?? 1 ) );
 		$offset   = ( $page - 1 ) * $per_page;
 

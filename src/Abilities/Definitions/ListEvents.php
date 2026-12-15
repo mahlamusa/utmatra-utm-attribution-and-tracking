@@ -50,7 +50,7 @@ class ListEvents implements AbilityDefinition {
 	public function args(): array {
 		return array(
 			'label'               => __( 'List events', 'utmatra-utm-attribution-and-tracking' ),
-			'description'         => __( 'Lists tracked events (clicks, visits, orders and leads), newest first, with pagination and filters. per_page is clamped to 1-200.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
+			'description'         => __( 'Lists tracked events (clicks, visits, orders and leads), newest first, with pagination and filters. per_page is 1 to 200.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -74,12 +74,15 @@ class ListEvents implements AbilityDefinition {
 					),
 					'page'       => array(
 						'type'        => 'integer',
+						'minimum'     => 1,
 						'description' => __( 'Page number, starting at 1.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => 1,
 					),
 					'per_page'   => array(
 						'type'        => 'integer',
-						'description' => __( 'Events per page, clamped to 1-200.', 'utmatra-utm-attribution-and-tracking' ),
+						'minimum'     => 1,
+						'maximum'     => EventsService::MAX_PER_PAGE,
+						'description' => __( 'Events per page, 1 to 200.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => 50,
 					),
 				),
