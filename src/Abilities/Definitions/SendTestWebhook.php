@@ -53,7 +53,7 @@ class SendTestWebhook implements AbilityDefinition {
 			'label'               => __( 'Send a test Utmatra webhook', 'utmatra-utm-attribution-and-tracking' ),
 			'description'         => sprintf(
 				/* translators: %d: seconds a user waits between two test sends. */
-				__( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload. A user can send it once every %d seconds.', 'utmatra-utm-attribution-and-tracking' ),
+				__( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload. A user can send it once every %d seconds; a test refused before anything was sent does not count.', 'utmatra-utm-attribution-and-tracking' ),
 				NotificationsService::TEST_SEND_INTERVAL
 			),
 			'input_schema'        => self::input_schema(),

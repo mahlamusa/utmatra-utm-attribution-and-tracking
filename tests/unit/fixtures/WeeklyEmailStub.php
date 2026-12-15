@@ -69,6 +69,6 @@ class WeeklyEmail {
 	 */
 	public static function send( bool $force = false ): bool {
 		$GLOBALS['utmatra_test']['emails'][] = $force;
-		return true;
+		return $GLOBALS['utmatra_test']['mail_ok'] ?? true;
 	}
 }

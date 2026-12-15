@@ -1079,7 +1079,7 @@ function wp_json_encode( $data, $flags = 0 ) {
 }
 
 /**
- * Stub of wp_remote_post(); records each request under `http` and answers 200.
+ * Stub of wp_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
  *
  * @since 1.1.0
  *
@@ -1094,9 +1094,22 @@ function wp_remote_post( $url, $args = array() ) {
 		'args' => $args,
 	);
 	return array(
-		'response' => array( 'code' => 200 ),
+		'response' => array( 'code' => $GLOBALS['utmatra_test']['http_code'] ?? 200 ),
 		'body'     => '',
 	);
+}
+
+/**
+ * Stub of wp_strip_all_tags().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text Text.
+ *
+ * @return string
+ */
+function wp_strip_all_tags( $text ) {
+	return trim( strip_tags( (string) $text ) );
 }
 
 /**

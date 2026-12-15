@@ -11,6 +11,7 @@ namespace Utmatra\Services;
 
 use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Reports\WeeklyEmail;
+use Utmatra\Services\Support\OptionLock;
 use Utmatra\Services\Support\Result;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,7 +23,8 @@ defined( 'ABSPATH' ) || exit;
  * send abilities. Takes plain values, never request objects, and returns
  * a Result carrying the `{ sent }` body the routes answer with, or a 429
  * error when the same user sent the same test less than
- * TEST_SEND_INTERVAL seconds ago.
+ * TEST_SEND_INTERVAL seconds ago. A test webhook refused before any
+ * request went out does not count as a send.
  *
  * @since 1.1.0
  */
@@ -42,27 +44,39 @@ class NotificationsService {
 	 *
 	 * @since 1.1.0
 	 *
-	 * @return Result `{ sent }` (whether wp_mail() accepted the email), or the 429 `utmatra_test_send_throttled` error.
+	 * @return Result `{ sent }` (whether wp_mail() accepted the email), the 429 `utmatra_test_send_throttled` error, or a 503 error when the lock times out.
 	 */
 	public static function send_test_email(): Result {
-		return self::throttle( 'email' ) ?? self::sent( 'email', WeeklyEmail::send( true ) );
+		return self::throttle( 'email' ) ?? Result::ok( array( 'sent' => WeeklyEmail::send( true ) ) );
 	}
 
 	/**
 	 * Send a synthetic payload to the configured webhook URL now.
 	 *
-	 * Sends nothing (sent:false) when no URL is configured or no event is
-	 * enabled.
+	 * Sends nothing (sent:false) when the settings refuse the test (see
+	 * ConversionWebhook::run_test()); such a test does not start the user's
+	 * window, so the admin can fix the setting and retry at once. A test the
+	 * receiver did not accept still starts it.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param string    $preset Overrides the saved preset when it is a known preset.
 	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
 	 *
-	 * @return Result `{ sent }` (whether the receiver accepted the payload), or the 429 `utmatra_test_send_throttled` error.
+	 * @return Result `{ sent }` (whether the receiver accepted the payload), the 429 `utmatra_test_send_throttled` error, or a 503 error when the lock times out.
 	 */
 	public static function send_test_webhook( string $preset = '', ?bool $leads = null ): Result {
-		return self::throttle( 'webhook' ) ?? self::sent( 'webhook', ConversionWebhook::send_test( $preset, $leads ) );
+		$throttled = self::throttle( 'webhook' );
+		if ( null !== $throttled ) {
+			return $throttled;
+		}
+
+		$sent = ConversionWebhook::run_test( $preset, $leads );
+		if ( null === $sent ) {
+			delete_transient( self::transient( 'webhook' ) );
+		}
+
+		return Result::ok( array( 'sent' => true === $sent ) );
 	}
 
 	/**
@@ -71,59 +85,45 @@ class NotificationsService {
 	 * Every send that goes ahead starts a window of TEST_SEND_INTERVAL
 	 * seconds, kept in a transient per user and test, so one user's sends
 	 * never hold back another's and the email and webhook tests are limited
-	 * separately. sent() ends the window again when the send reports
-	 * sent:false.
+	 * separately. The check and the claim run under OptionLock, so parallel
+	 * requests cannot all pass the check before one of them claims the
+	 * window. send_test_webhook() ends the window again when the test was
+	 * refused before any request went out.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param string $test Which test: 'email' or 'webhook'.
 	 *
-	 * @return Result|null Null when the send may go ahead, the 429 error otherwise.
+	 * @return Result|null Null when the send may go ahead, the 429 error (or OptionLock's 503 when the lock times out) otherwise.
 	 */
 	private static function throttle( string $test ): ?Result {
 		$transient = self::transient( $test );
-		$last      = get_transient( $transient );
-		$now       = time();
-		$wait      = is_numeric( $last ) ? self::TEST_SEND_INTERVAL - ( $now - (int) $last ) : 0;
+		$claim     = OptionLock::run(
+			'_transient_' . $transient,
+			static function () use ( $transient ): Result {
+				$last = get_transient( $transient );
+				$now  = time();
+				$wait = is_numeric( $last ) ? self::TEST_SEND_INTERVAL - ( $now - (int) $last ) : 0;
 
-		if ( $wait > 0 ) {
-			return Result::error(
-				'utmatra_test_send_throttled',
-				sprintf(
-					/* translators: %d: seconds to wait before sending the test again. */
-					_n( 'A test was sent a moment ago. Try again in %d second.', 'A test was sent a moment ago. Try again in %d seconds.', $wait, 'utmatra-utm-attribution-and-tracking' ),
-					$wait
-				),
-				429
-			);
-		}
+				if ( $wait > 0 ) {
+					return Result::error(
+						'utmatra_test_send_throttled',
+						sprintf(
+							/* translators: %d: seconds to wait before sending the test again. */
+							_n( 'A test was sent a moment ago. Try again in %d second.', 'A test was sent a moment ago. Try again in %d seconds.', $wait, 'utmatra-utm-attribution-and-tracking' ),
+							$wait
+						),
+						429
+					);
+				}
 
-		set_transient( $transient, $now, self::TEST_SEND_INTERVAL );
+				set_transient( $transient, $now, self::TEST_SEND_INTERVAL );
 
-		return null;
-	}
+				return Result::ok();
+			}
+		);
 
-	/**
-	 * The `{ sent }` result of a send that went ahead.
-	 *
-	 * A send that reports sent:false ends the user's window for that test,
-	 * so an admin who fixes the setting that stopped it (no webhook URL, the
-	 * HubSpot preset without form leads) can retry at once. A receiver or
-	 * mailer that refused the send is retried at once too.
-	 *
-	 * @since 1.1.0
-	 *
-	 * @param string $test Which test: 'email' or 'webhook'.
-	 * @param bool   $sent Whether the send was accepted.
-	 *
-	 * @return Result `{ sent }`.
-	 */
-	private static function sent( string $test, bool $sent ): Result {
-		if ( ! $sent ) {
-			delete_transient( self::transient( $test ) );
-		}
-
-		return Result::ok( array( 'sent' => $sent ) );
+		return $claim->is_error() ? $claim : null;
 	}
 
 	/**

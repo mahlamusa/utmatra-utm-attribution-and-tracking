@@ -106,6 +106,31 @@ return array(
 		utmatra_assert_same( 429, NotificationsService::send_test_webhook( 'zapier', true )->status() );
 	},
 
+	'a webhook the receiver refused still starts the window'    => static function () {
+		utmatra_test_notifications_webhook_url();
+		$GLOBALS['utmatra_test']['http_code'] = 500;
+		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_webhook()->data() );
+		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['http'] ) );
+		utmatra_assert_same( 429, NotificationsService::send_test_webhook()->status() );
+		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['http'] ) );
+	},
+
+	'an email the mailer refused still starts the window'      => static function () {
+		$GLOBALS['utmatra_test']['mail_ok'] = false;
+		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_email()->data() );
+		utmatra_assert_same( 429, NotificationsService::send_test_email()->status() );
+	},
+
+	'the window is claimed under the option lock'              => static function () {
+		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
+		utmatra_assert_true( 0 === strpos( $GLOBALS['utmatra_test']['queries'][0], 'SELECT GET_LOCK(' ) );
+
+		$GLOBALS['utmatra_test']['transients'] = array();
+		$GLOBALS['utmatra_test']['lock_var']   = '0';
+		utmatra_assert_same( 503, NotificationsService::send_test_email()->status() );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['transients'] );
+	},
+
 	'a refused send leaves another user and test window alone'  => static function () {
 		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
 		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_webhook()->data() );

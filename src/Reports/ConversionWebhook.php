@@ -422,11 +422,30 @@ class ConversionWebhook {
 	 * conversion-shaped test is sent instead. Both off sends nothing.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Delegates to run_test().
 	 * @param string    $preset Overrides the saved preset when it is one of PRESETS.
 	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
 	 * @return bool
 	 */
 	public static function send_test( string $preset = '', ?bool $leads = null ): bool {
+		return true === self::run_test( $preset, $leads );
+	}
+
+	/**
+	 * Send the test payload, telling a refused test from a failed delivery.
+	 *
+	 * Does what send_test() does, but returns null when nothing went out:
+	 * no webhook URL is saved, no event is enabled, the HubSpot preset is
+	 * tested without form leads or the preset cannot shape the payload.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string    $preset Overrides the saved preset when it is one of PRESETS.
+	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
+	 *
+	 * @return bool|null Whether the receiver accepted the payload, or null when no request was made.
+	 */
+	public static function run_test( string $preset = '', ?bool $leads = null ): ?bool {
 		if ( ! in_array( $preset, self::PRESETS, true ) ) {
 			$preset = self::preset();
 		}
@@ -464,20 +483,20 @@ class ConversionWebhook {
 
 			$shaped = self::shape_for_preset( $payload, $preset );
 			if ( null === $shaped ) {
-				return false;
+				return null;
 			}
 
-			return self::deliver( $shaped, 'test' );
+			return '' === self::url() ? null : self::deliver( $shaped, 'test' );
 		}
 
 		if ( ! $events['orders'] ) {
 			self::record_result( false, __( 'Enable at least one event to send a test', 'utmatra-utm-attribution-and-tracking' ) );
-			return false;
+			return null;
 		}
 
 		if ( 'hubspot' === $preset ) {
 			self::record_result( false, __( 'Enable form leads to test the HubSpot preset', 'utmatra-utm-attribution-and-tracking' ) );
-			return false;
+			return null;
 		}
 
 		$touch = array(
@@ -500,10 +519,10 @@ class ConversionWebhook {
 			$preset
 		);
 		if ( null === $shaped ) {
-			return false;
+			return null;
 		}
 
-		return self::deliver( $shaped, 'test' );
+		return '' === self::url() ? null : self::deliver( $shaped, 'test' );
 	}
 
 	/**
