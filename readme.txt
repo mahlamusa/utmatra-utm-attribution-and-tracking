@@ -214,7 +214,7 @@ The administrator role receives all three on activation and on later updates (pe
 
 `add_filter( 'utmatra_capability_map', function ( $map ) { $map['utmatra_view_reports'] = 'edit_posts'; return $map; } );`
 
-On WooCommerce sites, WooCommerce sends users without `edit_posts`, `manage_woocommerce` or `view_admin_dashboard` from wp-admin to My Account. Utmatra lets users who hold any of the three capabilities through, so they see the wp-admin their role gives them without WooCommerce (for a role with only `read`, Dashboard, Profile and the Utmatra menu) and are granted nothing more; users without one are still redirected. WooCommerce still hides the front-end toolbar from them, and logging in through `wp-login.php` takes them to wp-admin. Remapping a capability to one every customer holds, such as `read`, lets every customer into wp-admin.
+On WooCommerce sites, WooCommerce sends users without `edit_posts`, `manage_woocommerce` or `view_admin_dashboard` from wp-admin to My Account. Utmatra lets users who hold any of the three Utmatra capabilities through, so they see the wp-admin their role gives them without WooCommerce (for a role with only `read`, Dashboard, Profile and the Utmatra menu) and are granted nothing more; users without one are still redirected. WooCommerce still hides the front-end toolbar from them, and logging in through `wp-login.php` takes them to wp-admin. Remapping a capability to one every customer holds, such as `read`, lets every customer into wp-admin.
 
 == Screenshots ==
 
