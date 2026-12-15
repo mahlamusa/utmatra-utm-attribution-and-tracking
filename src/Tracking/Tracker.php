@@ -13,7 +13,7 @@
  * the row, so conversions can be shown with the touches that preceded them.
  *
  * Filter `utmatra_track_logged_in_users` (bool, default false) controls whether
- * administrator clicks are recorded. Administrators are still redirected.
+ * administrator clicks and visits are recorded. Administrators are still redirected.
  *
  * @since 1.0.0
  * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click.
