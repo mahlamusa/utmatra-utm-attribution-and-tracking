@@ -66,7 +66,7 @@ class ExportEvents implements AbilityDefinition {
 	public function args(): array {
 		return array(
 			'label'               => __( 'Export events', 'utmatra-utm-attribution-and-tracking' ),
-			'description'         => __( 'Returns the raw rows of the CSV export, newest first, capped at limit (default 500, clamped to 1-2000). truncated is true when more rows match; narrow the date range or page through utmatra/list-events for the rest. IP hashes and user agents are never included.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
+			'description'         => __( 'Returns the raw rows of the CSV export, newest first, capped at limit (1 to 2000, default 500). truncated is true when more rows match; narrow the date range or page through utmatra/list-events for the rest. IP hashes and user agents are never included.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
 			'input_schema'        => $this->input_schema(),
 			'output_schema'       => array(
 				'type'       => 'object',
@@ -115,7 +115,9 @@ class ExportEvents implements AbilityDefinition {
 				),
 				'limit'          => array(
 					'type'        => 'integer',
-					'description' => __( 'Maximum number of rows, clamped to 1-2000.', 'utmatra-utm-attribution-and-tracking' ),
+					'minimum'     => 1,
+					'maximum'     => self::MAX_LIMIT,
+					'description' => __( 'Maximum number of rows, 1 to 2000.', 'utmatra-utm-attribution-and-tracking' ),
 					'default'     => self::DEFAULT_LIMIT,
 				),
 			),
