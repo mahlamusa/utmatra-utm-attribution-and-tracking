@@ -9,6 +9,7 @@
 
 namespace Utmatra\Rest\Controllers;
 
+use Utmatra\Admin\RestController;
 use Utmatra\Services\StatsService;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -18,12 +19,34 @@ defined( 'ABSPATH' ) || exit;
 /**
  * StatsController
  *
- * The route is registered by RestController with its args and permission
- * callback; this class only maps the sanitised params to StatsService.
+ * Registers the route with its args and permission callback, and maps
+ * the sanitised params to StatsService.
  *
  * @since 1.1.0
  */
 class StatsController {
+
+	/**
+	 * Register GET utmatra/v1/stats.
+	 *
+	 * Called by RestController::register_routes() on `rest_api_init`.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'utmatra/v1',
+			'/stats',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( self::class, 'get_stats' ),
+				'permission_callback' => array( RestController::class, 'check_permission' ),
+				'args'                => RouteArgs::date_range(),
+			)
+		);
+	}
 
 	/**
 	 * GET utmatra/v1/stats

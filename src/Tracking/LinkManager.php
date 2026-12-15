@@ -18,6 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * LinkManager
  *
  * @since 1.0.0
+ * @since 1.1.0 OPTION_KEY is public so LinksService can lock the option.
  */
 class LinkManager {
 

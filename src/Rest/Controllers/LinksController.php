@@ -2,7 +2,7 @@
 /**
  * LinksController — REST adapter for the managed link routes.
  *
- * Routes (registered by RestController):
+ * Routes (registered by register_routes()):
  *   GET    utmatra/v1/links       — managed links with per-link click counts
  *   POST   utmatra/v1/links       — create a managed link
  *   PUT    utmatra/v1/links/<id>  — update a managed link
@@ -15,6 +15,7 @@
 
 namespace Utmatra\Rest\Controllers;
 
+use Utmatra\Admin\RestController;
 use Utmatra\Services\LinkValidator;
 use Utmatra\Services\LinksService;
 use Utmatra\Services\Support\Result;
@@ -33,6 +34,61 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.1.0
  */
 class LinksController {
+
+	/**
+	 * Register the managed link routes.
+	 *
+	 * Called by RestController::register_routes() on `rest_api_init`.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'utmatra/v1',
+			'/links',
+			array(
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( self::class, 'get_links' ),
+					'permission_callback' => array( RestController::class, 'check_permission' ),
+				),
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( self::class, 'create_link' ),
+					'permission_callback' => array( RestController::class, 'check_links_permission' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			'utmatra/v1',
+			'/links/(?P<id>[a-z0-9_\-]+)',
+			array(
+				array(
+					'methods'             => 'PUT',
+					'callback'            => array( self::class, 'update_link' ),
+					'permission_callback' => array( RestController::class, 'check_links_permission' ),
+					'args'                => array(
+						'id' => array(
+							'sanitize_callback' => 'sanitize_key',
+						),
+					),
+				),
+				array(
+					'methods'             => 'DELETE',
+					'callback'            => array( self::class, 'delete_link' ),
+					'permission_callback' => array( RestController::class, 'check_links_permission' ),
+					'args'                => array(
+						'id' => array(
+							'sanitize_callback' => 'sanitize_key',
+						),
+					),
+				),
+			)
+		);
+	}
 
 	/**
 	 * GET utmatra/v1/links

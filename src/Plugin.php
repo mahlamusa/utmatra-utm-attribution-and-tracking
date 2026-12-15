@@ -211,6 +211,7 @@ class Plugin {
 	 * lists the beacon classifies the landing with.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 The administrator check reuses Tracker::should_record_user().
 	 * @return void
 	 */
 	public static function enqueue_beacon(): void {
@@ -218,11 +219,7 @@ class Plugin {
 		$js_path     = UTMATRA_PATH . 'assets/js/beacon.js';
 		$consent_api = function_exists( 'wp_has_consent' );
 
-		$visit_enabled = 1 === (int) get_option( 'utmatra_track_visits', 1 );
-		if ( $visit_enabled && is_user_logged_in() && current_user_can( 'manage_options' ) ) {
-			/** This filter is documented in src/Tracking/Tracker.php */
-			$visit_enabled = (bool) apply_filters( 'utmatra_track_logged_in_users', false );
-		}
+		$visit_enabled = 1 === (int) get_option( 'utmatra_track_visits', 1 ) && Tracker::should_record_user();
 
 		wp_enqueue_script(
 			'utmatra-beacon',
