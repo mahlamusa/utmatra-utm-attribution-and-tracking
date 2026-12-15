@@ -7,12 +7,14 @@
  * assets/js/dashboard.js through the utmatra/v1 REST routes.
  *
  * @since 1.0.0
- * @since 1.1.0 Adds the switch that allows AI agents to change settings.
+ * @since 1.1.0 Adds the switch that allows AI agents to change settings, shows its effective state, and renders link, preset and settings controls only for users who can save them.
  *
  * @package Utmatra\Admin
  */
 
+use Utmatra\Abilities\OptIn;
 use Utmatra\Admin\DashboardWidget;
+use Utmatra\Capabilities;
 use Utmatra\Tracking\Attribution;
 use Utmatra\Tracking\TrafficSource;
 
@@ -26,6 +28,14 @@ $utmatra_kses = array(
 		'data-utmatra-run-diagnostics' => array(),
 	),
 );
+
+// Users who can only view reports get the dashboard without the controls
+// they cannot save (the REST routes would answer 403).
+$utmatra_can_manage_links    = Capabilities::can( Capabilities::MANAGE_LINKS );
+$utmatra_can_manage_settings = Capabilities::can( Capabilities::MANAGE_SETTINGS );
+
+// Whether a filter decides the AI agents opt-in, so the switch is disabled.
+$utmatra_agents_forced = OptIn::forced();
 ?>
 <div class="wrap utmatra-wrap" id="utmatra-dashboard">
 
@@ -40,7 +50,9 @@ $utmatra_kses = array(
 		<div class="utmatra-header__actions">
 			<button type="button" class="button" id="utmatra-export-btn"
 				title="<?php esc_attr_e( 'Download the raw events for the selected period as CSV (up to 10,000 rows).', 'utmatra-utm-attribution-and-tracking' ); ?>"><?php esc_html_e( 'Export CSV', 'utmatra-utm-attribution-and-tracking' ); ?></button>
-			<button type="button" class="button button-primary" id="utmatra-add-link-btn"><?php esc_html_e( 'Add tracked link', 'utmatra-utm-attribution-and-tracking' ); ?></button>
+			<?php if ( $utmatra_can_manage_links ) : ?>
+				<button type="button" class="button button-primary" id="utmatra-add-link-btn"><?php esc_html_e( 'Add tracked link', 'utmatra-utm-attribution-and-tracking' ); ?></button>
+			<?php endif; ?>
 		</div>
 	</div>
 
@@ -153,9 +165,11 @@ $utmatra_kses = array(
 						<div>
 							<h3><?php esc_html_e( 'Or create a tracked short link', 'utmatra-utm-attribution-and-tracking' ); ?></h3>
 							<p><?php esc_html_e( 'A tracked link counts the click before forwarding the visitor, and comes with a QR code.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
-							<p class="utmatra-step__action">
-								<button type="button" class="button" id="utmatra-onboarding-add"><?php esc_html_e( 'Create a tracked link', 'utmatra-utm-attribution-and-tracking' ); ?></button>
-							</p>
+							<?php if ( $utmatra_can_manage_links ) : ?>
+								<p class="utmatra-step__action">
+									<button type="button" class="button" id="utmatra-onboarding-add"><?php esc_html_e( 'Create a tracked link', 'utmatra-utm-attribution-and-tracking' ); ?></button>
+								</p>
+							<?php endif; ?>
 						</div>
 					</li>
 					<li class="utmatra-step">
@@ -369,8 +383,10 @@ $utmatra_kses = array(
 				<thead>
 					<tr>
 						<td class="manage-column column-cb check-column">
-							<label for="utmatra-select-all" class="screen-reader-text"><?php esc_html_e( 'Select all', 'utmatra-utm-attribution-and-tracking' ); ?></label>
-							<input type="checkbox" id="utmatra-select-all" />
+							<?php if ( $utmatra_can_manage_links ) : ?>
+								<label for="utmatra-select-all" class="screen-reader-text"><?php esc_html_e( 'Select all', 'utmatra-utm-attribution-and-tracking' ); ?></label>
+								<input type="checkbox" id="utmatra-select-all" />
+							<?php endif; ?>
 						</td>
 						<th scope="col" class="utmatra-col-label column-primary"><?php esc_html_e( 'Label', 'utmatra-utm-attribution-and-tracking' ); ?></th>
 						<th scope="col" class="utmatra-col-campaign"><?php esc_html_e( 'Campaign', 'utmatra-utm-attribution-and-tracking' ); ?></th>
@@ -387,7 +403,15 @@ $utmatra_kses = array(
 				</tbody>
 			</table>
 
-			<p class="utmatra-footnote"><?php esc_html_e( 'Hover over or tab to a row for Edit, Duplicate, QR code, Copy link and Delete. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
+			<p class="utmatra-footnote">
+				<?php
+				if ( $utmatra_can_manage_links ) {
+					esc_html_e( 'Hover over or tab to a row for Edit, Duplicate, QR code, Copy link and Delete. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' );
+				} else {
+					esc_html_e( 'Hover over or tab to a row for QR code and Copy link. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' );
+				}
+				?>
+			</p>
 		</div>
 	</div><!-- /#utmatra-panel-links -->
 
@@ -437,7 +461,14 @@ $utmatra_kses = array(
 			<p></p>
 		</div>
 
+		<?php if ( ! $utmatra_can_manage_settings ) : ?>
+			<div class="notice notice-info inline" id="utmatra-settings-readonly-notice">
+				<p><?php esc_html_e( 'You can view these settings. Only users who can manage Utmatra settings can change them.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
+			</div>
+		<?php endif; ?>
+
 		<form id="utmatra-settings-form" class="utmatra-settings-form">
+			<fieldset class="utmatra-settings-fieldset"<?php disabled( ! $utmatra_can_manage_settings ); ?><?php echo $utmatra_can_manage_settings ? '' : ' aria-describedby="utmatra-settings-readonly-notice"'; ?>>
 
 			<section class="utmatra-settings-section" aria-labelledby="utmatra-settings-tracking">
 				<div class="utmatra-settings-section__intro">
@@ -507,11 +538,25 @@ $utmatra_kses = array(
 						<span class="utmatra-field__label"><?php esc_html_e( 'AI agents', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 						<div class="utmatra-field__control">
 							<label class="utmatra-switch" for="utmatra-allow-agent-settings">
-								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input" />
+								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input"<?php disabled( $utmatra_agents_forced ); ?><?php echo $utmatra_agents_forced ? ' aria-describedby="utmatra-allow-agent-settings-forced"' : ''; ?> />
 								<span class="utmatra-switch__track" aria-hidden="true"></span>
 								<span class="utmatra-switch__text"><?php esc_html_e( 'Allow AI agents to change settings', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 							</label>
 							<p class="utmatra-field__hint"><?php esc_html_e( 'Lets AI agents connected through the WordPress Abilities API save these settings and send the test email and test webhook, as a user who can manage settings. Reading reports and managing links are not affected. Agents cannot change the webhook URL or this switch through the Abilities API. Off by default.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
+							<?php if ( $utmatra_agents_forced ) : ?>
+								<p class="utmatra-field__hint" id="utmatra-allow-agent-settings-forced">
+									<?php
+									if ( OptIn::allowed() ) {
+										/* translators: %s: name of the filter that decides whether AI agents may change settings. */
+										$utmatra_forced_msg = __( 'A filter on this site (%s) keeps this on, so the switch cannot be changed here.', 'utmatra-utm-attribution-and-tracking' );
+									} else {
+										/* translators: %s: name of the filter that decides whether AI agents may change settings. */
+										$utmatra_forced_msg = __( 'A filter on this site (%s) keeps this off, so the switch cannot be changed here.', 'utmatra-utm-attribution-and-tracking' );
+									}
+									echo wp_kses( sprintf( $utmatra_forced_msg, '<code>utmatra_abilities_allow_settings_writes</code>' ), $utmatra_kses );
+									?>
+								</p>
+							<?php endif; ?>
 						</div>
 					</div>
 					<div class="utmatra-settings-card__group">
@@ -575,6 +620,7 @@ $utmatra_kses = array(
 							<p class="utmatra-field__hint"><?php esc_html_e( 'Sent through wp_mail(), so your SMTP plugin applies. Off by default.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
 						</div>
 					</div>
+					<?php if ( $utmatra_can_manage_settings ) : ?>
 					<div class="utmatra-field">
 						<span class="utmatra-field__label"><?php esc_html_e( 'Recipient', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 						<div class="utmatra-field__control">
@@ -593,6 +639,7 @@ $utmatra_kses = array(
 							</p>
 						</div>
 					</div>
+					<?php endif; ?>
 					<div class="utmatra-field utmatra-field--actions">
 						<span class="utmatra-field__label" aria-hidden="true"></span>
 						<div class="utmatra-field__control utmatra-inline">
@@ -736,7 +783,9 @@ $utmatra_kses = array(
 				</div>
 			</section>
 
-			<div class="utmatra-savebar" id="utmatra-savebar">
+			</fieldset>
+
+			<div class="utmatra-savebar" id="utmatra-savebar"<?php echo $utmatra_can_manage_settings ? '' : ' hidden'; ?>>
 				<span class="utmatra-savebar__count" id="utmatra-unsaved-count" aria-live="polite"></span>
 				<span class="utmatra-add-form__msg" id="utmatra-settings-msg" role="status"></span>
 				<div class="utmatra-savebar__actions">
@@ -958,7 +1007,9 @@ $utmatra_kses = array(
 				'copied'                 => __( 'Copied!', 'utmatra-utm-attribution-and-tracking' ),
 				'copyFailed'             => __( 'Copy failed', 'utmatra-utm-attribution-and-tracking' ),
 				'errorPrefix'            => __( 'Could not load data:', 'utmatra-utm-attribution-and-tracking' ),
-				'noLinks'                => __( 'No tracked links yet. Use Add tracked link to create one.', 'utmatra-utm-attribution-and-tracking' ),
+				'noLinks'                => $utmatra_can_manage_links
+					? __( 'No tracked links yet. Use Add tracked link to create one.', 'utmatra-utm-attribution-and-tracking' )
+					: __( 'No tracked links yet.', 'utmatra-utm-attribution-and-tracking' ),
 				'noLinksMatch'           => __( 'No tracked links match your search.', 'utmatra-utm-attribution-and-tracking' ),
 				'deleteSelected'         => __( 'Delete selected', 'utmatra-utm-attribution-and-tracking' ),
 				'presetSaved'            => __( 'Preset saved.', 'utmatra-utm-attribution-and-tracking' ),
