@@ -84,8 +84,14 @@ return array(
 		utmatra_assert_same( 'utmatra/update-settings', ( new UpdateSettings() )->id() );
 		utmatra_assert_false( $args['meta']['annotations']['readonly'] );
 		utmatra_assert_true( $args['meta']['annotations']['destructive'] );
+		utmatra_assert_false( $args['meta']['annotations']['idempotent'], 'destructive and idempotent would make core run it over DELETE' );
 		utmatra_assert_false( $args['meta']['mcp']['public'] );
 		utmatra_assert_true( $args['meta']['show_in_rest'] );
+	},
+
+	'get-settings says it returns no visitor data'          => static function () {
+		$description = ( new GetSettings() )->args()['description'];
+		utmatra_assert_true( false !== strpos( $description, 'never visitor data' ), 'description says it returns configuration only' );
 	},
 
 	'update-settings rejects webhook_url and the opt-in'    => static function () {

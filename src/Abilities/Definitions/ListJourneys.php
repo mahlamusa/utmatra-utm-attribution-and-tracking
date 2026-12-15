@@ -63,7 +63,7 @@ class ListJourneys implements AbilityDefinition {
 
 		return array(
 			'label'               => __( 'List journeys', 'utmatra-utm-attribution-and-tracking' ),
-			'description'         => __( 'Lists conversions (orders and leads) that carry a visitor id, newest first, each with the visitor\'s preceding touches, first and last touch. per_page is clamped to 1-100.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
+			'description'         => __( 'Lists conversions (orders and leads) that carry a visitor id, newest first, each with the visitor\'s preceding touches, first and last touch. per_page is 1 to 100.', 'utmatra-utm-attribution-and-tracking' ) . ' ' . EventSchema::untrusted_note(),
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'default'              => array(),
@@ -71,12 +71,15 @@ class ListJourneys implements AbilityDefinition {
 				'properties'           => $date_range + array(
 					'page'     => array(
 						'type'        => 'integer',
+						'minimum'     => 1,
 						'description' => __( 'Page number, starting at 1.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => 1,
 					),
 					'per_page' => array(
 						'type'        => 'integer',
-						'description' => __( 'Journeys per page, clamped to 1-100. Each journey can carry up to 100 touches, so keep this small.', 'utmatra-utm-attribution-and-tracking' ),
+						'minimum'     => 1,
+						'maximum'     => 100,
+						'description' => __( 'Journeys per page, 1 to 100. Each journey can carry up to 100 touches, so keep this small.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => self::DEFAULT_PER_PAGE,
 					),
 				),
