@@ -324,7 +324,8 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 if ( ! function_exists( 'sanitize_title' ) ) {
 	/**
 	 * Stub of sanitize_title(): lowercases, percent-encodes non-ASCII bytes
-	 * the way utf8_uri_encode() does and dashes everything else.
+	 * the way utf8_uri_encode() does, dashes everything else and collapses
+	 * dash runs.
 	 *
 	 * @since 1.1.0
 	 *
@@ -342,6 +343,7 @@ if ( ! function_exists( 'sanitize_title' ) ) {
 			$title
 		);
 		$title = (string) preg_replace( '/[^%a-z0-9_\-]+/', '-', $title );
+		$title = (string) preg_replace( '/-+/', '-', $title );
 		return trim( $title, '-' );
 	}
 }
