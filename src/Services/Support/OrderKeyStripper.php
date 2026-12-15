@@ -117,7 +117,7 @@ class OrderKeyStripper {
 		} elseif ( false !== strpos( $body, '=' ) ) {
 			$body = self::without_key_pairs( $body, false );
 		} else {
-			$body = '';
+			return '';
 		}
 
 		return '' === $body || self::contains_order_key( $body ) ? '' : '#' . $body;

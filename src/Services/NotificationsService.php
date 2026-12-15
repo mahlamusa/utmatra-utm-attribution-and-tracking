@@ -45,12 +45,7 @@ class NotificationsService {
 	 * @return Result `{ sent }` (whether wp_mail() accepted the email), or the 429 `utmatra_test_send_throttled` error.
 	 */
 	public static function send_test_email(): Result {
-		$throttled = self::throttle( 'email' );
-		if ( null !== $throttled ) {
-			return $throttled;
-		}
-
-		return Result::ok( array( 'sent' => WeeklyEmail::send( true ) ) );
+		return self::throttle( 'email' ) ?? Result::ok( array( 'sent' => WeeklyEmail::send( true ) ) );
 	}
 
 	/**
@@ -67,12 +62,7 @@ class NotificationsService {
 	 * @return Result `{ sent }` (whether the receiver accepted the payload), or the 429 `utmatra_test_send_throttled` error.
 	 */
 	public static function send_test_webhook( string $preset = '', ?bool $leads = null ): Result {
-		$throttled = self::throttle( 'webhook' );
-		if ( null !== $throttled ) {
-			return $throttled;
-		}
-
-		return Result::ok( array( 'sent' => ConversionWebhook::send_test( $preset, $leads ) ) );
+		return self::throttle( 'webhook' ) ?? Result::ok( array( 'sent' => ConversionWebhook::send_test( $preset, $leads ) ) );
 	}
 
 	/**
@@ -94,9 +84,9 @@ class NotificationsService {
 		$transient = 'utmatra_test_send_' . $test . '_' . get_current_user_id();
 		$last      = get_transient( $transient );
 		$now       = time();
+		$wait      = is_numeric( $last ) ? self::TEST_SEND_INTERVAL - ( $now - (int) $last ) : 0;
 
-		if ( is_numeric( $last ) && $now - (int) $last < self::TEST_SEND_INTERVAL ) {
-			$wait = max( 1, self::TEST_SEND_INTERVAL - ( $now - (int) $last ) );
+		if ( $wait > 0 ) {
 			return Result::error(
 				'utmatra_test_send_throttled',
 				sprintf(
