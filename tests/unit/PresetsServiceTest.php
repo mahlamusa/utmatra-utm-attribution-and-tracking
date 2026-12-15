@@ -125,7 +125,7 @@ return array(
 
 		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+$/', $id ) );
 		utmatra_assert_true( false !== strpos( $id, '--' ) );
-		utmatra_assert_true( false === strpos( sanitize_title( 'a -- e6 -- 97' ), '--' ) );
+		utmatra_assert_true( false === strpos( PresetsService::create( array( 'name' => 'a -- e6 -- 97' ) )->data()['id'], '--' ) );
 	},
 
 	'legacy 1.0.0 and 1.1.0 ids list and delete under the new id' => static function () {
