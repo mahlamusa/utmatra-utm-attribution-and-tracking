@@ -69,4 +69,41 @@ return array(
 		OptIn::allowed();
 		utmatra_assert_same( array( false, true ), $seen );
 	},
+
+	'not forced without a filter'              => static function () {
+		utmatra_assert_false( OptIn::forced() );
+	},
+
+	'not forced by a filter that passes the option through' => static function () {
+		add_filter(
+			'utmatra_abilities_allow_settings_writes',
+			static function ( $allowed ) {
+				return $allowed;
+			}
+		);
+		utmatra_assert_false( OptIn::forced() );
+	},
+
+	'forced on by a filter that ignores the option' => static function () {
+		add_filter(
+			'utmatra_abilities_allow_settings_writes',
+			static function () {
+				return true;
+			}
+		);
+		utmatra_assert_true( OptIn::forced() );
+		utmatra_assert_true( OptIn::allowed(), 'the effective state is on with the option off' );
+	},
+
+	'forced off by a filter that ignores the option' => static function () {
+		$GLOBALS['utmatra_test']['options'][ OptIn::OPTION ] = 1;
+		add_filter(
+			'utmatra_abilities_allow_settings_writes',
+			static function () {
+				return false;
+			}
+		);
+		utmatra_assert_true( OptIn::forced() );
+		utmatra_assert_false( OptIn::allowed(), 'the effective state is off with the option on' );
+	},
 );

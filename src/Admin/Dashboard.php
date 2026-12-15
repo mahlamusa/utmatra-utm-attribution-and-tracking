@@ -4,7 +4,7 @@
  *
  * @since 1.0.0
  * @since 1.1.0 Menu and page check the view reports capability.
- * @since 1.1.0 Sends the AI agent settings opt-in to the dashboard.
+ * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
  * @since 1.1.0 Sends webhook data only to users who can manage settings.
  *
  * @package Utmatra\Admin
@@ -27,7 +27,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * @since 1.0.0
  * @since 1.1.0 Menu and page check the view reports capability.
- * @since 1.1.0 Sends the AI agent settings opt-in to the dashboard.
+ * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
  * @since 1.1.0 Sends webhook data only to users who can manage settings.
  */
 class Dashboard {
@@ -84,7 +84,7 @@ class Dashboard {
 	 *
 	 * @since 1.0.0
 	 * @since 1.1.0 Sends the webhook URL and secret only to users who can manage settings.
-	 * @since 1.1.0 Sends the AI agent settings opt-in.
+	 * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
 	 * @since 1.1.0 Sends the last webhook delivery only to users who can manage settings.
 	 *
 	 * @param string $hook Current admin page hook suffix.
@@ -155,6 +155,9 @@ class Dashboard {
 		// so users who can only view reports never receive any of them.
 		$can_manage_settings = Capabilities::can( Capabilities::MANAGE_SETTINGS );
 
+		// Link and preset controls are rendered only for users who can save them.
+		$can_manage_links = Capabilities::can( Capabilities::MANAGE_LINKS );
+
 		wp_localize_script(
 			'utmatra-dashboard',
 			'utmatraData',
@@ -163,6 +166,7 @@ class Dashboard {
 				'nonce'          => wp_create_nonce( 'wp_rest' ),
 				'siteUrl'        => home_url( '/' ),
 				'links'          => $links_out,
+				'canManageLinks' => $can_manage_links,
 				'wooActive'      => $woo_active,
 				'currencySymbol' => $woo_active && function_exists( 'get_woocommerce_currency_symbol' )
 					? html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' )
@@ -177,7 +181,7 @@ class Dashboard {
 					'webhookLeads'       => ConversionWebhook::events()['leads'],
 					'consentCategory'    => Attribution::consent_category(),
 					'trackVisits'        => 1 === (int) get_option( 'utmatra_track_visits', 1 ),
-					'allowAgentSettings' => 1 === (int) get_option( OptIn::OPTION, 0 ),
+					'allowAgentSettings' => OptIn::allowed(),
 				),
 				'cachePlugin'    => self::detect_cache_plugin(),
 				'webhookSecret'  => $can_manage_settings ? ConversionWebhook::secret() : '',
