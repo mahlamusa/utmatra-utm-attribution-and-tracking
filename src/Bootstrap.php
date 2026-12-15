@@ -14,7 +14,7 @@
  * @since 1.1.0 Loads the notifications service and controller.
  * @since 1.1.0 Loads the diagnostics service and controller.
  * @since 1.1.0 Loads the journeys service and controller.
- * @since 1.1.0 Loads the public lead action.
+ * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
  *
  * @package Utmatra
  */
@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.1.0 Loads the notifications service and controller.
  * @since 1.1.0 Loads the diagnostics service and controller.
  * @since 1.1.0 Loads the journeys service and controller.
- * @since 1.1.0 Loads the public lead action.
+ * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
  */
 class Bootstrap {
 
@@ -52,7 +52,7 @@ class Bootstrap {
 	 * @since 1.1.0 Loads the notifications service and controller.
 	 * @since 1.1.0 Loads the diagnostics service and controller.
 	 * @since 1.1.0 Loads the journeys service and controller.
-	 * @since 1.1.0 Loads the public lead action.
+	 * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
 	 * @return void
 	 */
 	public static function load(): void {
@@ -74,6 +74,7 @@ class Bootstrap {
 		require_once $base . 'Insights/Insights.php';
 		require_once $base . 'Rest/CollectController.php';
 		require_once $base . 'Integrations/WooCommerce.php';
+		require_once $base . 'Integrations/WooCommerceAdminAccess.php';
 		require_once $base . 'Integrations/Forms/ContactForm7.php';
 		require_once $base . 'Integrations/Forms/GravityForms.php';
 		require_once $base . 'Integrations/Forms/NinjaForms.php';

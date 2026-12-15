@@ -214,6 +214,8 @@ The administrator role receives all three on activation and on later updates (pe
 
 `add_filter( 'utmatra_capability_map', function ( $map ) { $map['utmatra_view_reports'] = 'edit_posts'; return $map; } );`
 
+On WooCommerce sites, WooCommerce sends users without `edit_posts`, `manage_woocommerce` or `view_admin_dashboard` from wp-admin to My Account. Utmatra lets users who hold any of the three capabilities through, so they see the wp-admin their role gives them without WooCommerce (for a role with only `read`, Dashboard, Profile and the Utmatra menu) and are granted nothing more; users without one are still redirected. WooCommerce still hides the front-end toolbar from them, and logging in through `wp-login.php` takes them to wp-admin. Remapping a capability to one every customer holds, such as `read`, lets every customer into wp-admin.
+
 == Screenshots ==
 
 1. Overview: clicks over time against the previous period, conversions, attributed revenue, and breakdowns by source, campaign, medium, device, channel, landing page, referrer and ad platform.
@@ -317,6 +319,7 @@ Logged-in users with that capability can also call the routes from the dashboard
 * Added: `utmatra_ability_executed` action, fired after a write ability runs, with the ability id, user id and input keys (never the values).
 * Added: `utmatra_record_lead` action, so a theme or plugin can record a submission of its own form as a lead without calling internal classes. See the filter and action reference.
 * Changed: the dashboard menu, the admin Dashboard widget and the `utmatra/v1` REST routes check the new capabilities instead of `manage_options`. Administrators keep full access.
+* Changed: on WooCommerce sites, users who hold a Utmatra capability are no longer sent from wp-admin to My Account, so a role with only `read` and `utmatra_view_reports` can open the dashboard. No other capability is granted: they see the wp-admin their role gives them without WooCommerce (for that role, Dashboard, Profile and Utmatra); users without a Utmatra capability are still redirected.
 * Changed: REST behaviour changes. The REST handlers now share a service layer with the abilities, and the REST lines below list the intentional changes to the `utmatra/v1` routes since 1.0.0. Unless noted, the new errors are returned like the 1.0.0 handler errors, as a `{ "message": "…" }` body with the HTTP status; the matching abilities return the error code named in brackets.
 * REST: `POST /settings` accepts one new optional argument, `allow_agent_settings`, and saves it and `webhook_url` only from the dashboard (a request with a valid `wp_rest` nonce). Without the nonce both are ignored and the other sent settings are saved, so an Application Password or other credential-based request can no longer change the webhook URL or switch on agent settings access.
 * REST: `POST /settings` accepts `custom_params` as a list of names (the shape the settings are read back in) as well as a comma-separated string, with the same validation. A list used to remove every custom parameter; an empty list still removes them all, and a list holding anything but strings returns the core 400 `rest_invalid_param` error.
