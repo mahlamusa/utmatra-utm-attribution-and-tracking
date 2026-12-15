@@ -24,6 +24,7 @@
 
 namespace Utmatra\Reports;
 
+use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\Attribution;
 use Utmatra\Tracking\Tracker;
 
@@ -33,6 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * ConversionWebhook
  *
  * @since 1.0.0
+ * @since 1.1.0 Removes WooCommerce order keys from the order and lead payloads, and adds run_test() to tell a refused test from a failed delivery.
  */
 class ConversionWebhook {
 
@@ -268,8 +270,11 @@ class ConversionWebhook {
 	 * Skipped without sending (and without touching the last-delivery
 	 * record) when order events are toggled off, or when the HubSpot preset
 	 * is selected — an order has no form fields to submit to a HubSpot form.
+	 * WooCommerce order keys are removed from the payload (see
+	 * without_order_keys()).
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Removes WooCommerce order keys from the payload.
 	 * @param int                  $order_id Order ID.
 	 * @param float                $total    Order total.
 	 * @param string               $currency Order currency code.
@@ -299,7 +304,7 @@ class ConversionWebhook {
 			'timestamp'   => time(),
 		);
 
-		$shaped = self::shape_for_preset( $payload, self::preset() );
+		$shaped = self::shape_for_preset( self::without_order_keys( $payload ), self::preset() );
 		if ( null === $shaped ) {
 			return false;
 		}
@@ -339,8 +344,10 @@ class ConversionWebhook {
 	 * a receiver already handling `event: conversion` sees the same touch
 	 * keys; `fields` is the map Recorder::clean_fields() already capped (50
 	 * entries of 1,000 characters) — no second truncation happens here.
+	 * WooCommerce order keys are removed (see without_order_keys()).
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Removes WooCommerce order keys from the payload.
 	 * @param string               $integration Integration slug.
 	 * @param array<string, mixed> $record     The recorded lead.
 	 * @return array<string, mixed>
@@ -350,7 +357,7 @@ class ConversionWebhook {
 		$form_title = $record['form_title'] ?? null;
 		$page_url   = $record['page_url'] ?? null;
 
-		return array(
+		$payload = array(
 			'event'       => 'lead',
 			'site'        => home_url( '/' ),
 			'integration' => $integration,
@@ -363,6 +370,45 @@ class ConversionWebhook {
 			'visitor_id'  => Attribution::visitor_id(),
 			'timestamp'   => isset( $record['created_at'] ) && is_numeric( $record['created_at'] ) ? (int) $record['created_at'] : time(),
 		);
+
+		return self::without_order_keys( $payload );
+	}
+
+	/**
+	 * A generic payload without WooCommerce order keys.
+	 *
+	 * An order key opens the guest order's thank-you and pay pages, so it
+	 * must not reach the receiver. The landing page (`lp`) of either touch,
+	 * the lead's `page_url` and any field or touch value can hold an
+	 * order-received, order-pay or download link; every string value holding
+	 * an order key goes through OrderKeyStripper::strip(), and a value that
+	 * still holds one after that (a bare key, say a custom parameter captured
+	 * before `key` was reserved) is emptied. strip() reads the text after a
+	 * `?` as a query, so a free-text field value such as "Where is my order?
+	 * wc_order_..." keeps only the part before the `?`. Values without a key
+	 * are kept exactly, so every preset shaped from the result is covered.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $payload Generic payload.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function without_order_keys( array $payload ): array {
+		array_walk_recursive(
+			$payload,
+			static function ( &$value ) {
+				if ( ! is_string( $value ) || ! OrderKeyStripper::contains_order_key( $value ) ) {
+					return;
+				}
+				$value = OrderKeyStripper::strip( $value );
+				if ( OrderKeyStripper::contains_order_key( $value ) ) {
+					$value = '';
+				}
+			}
+		);
+
+		return $payload;
 	}
 
 	/**
@@ -376,11 +422,30 @@ class ConversionWebhook {
 	 * conversion-shaped test is sent instead. Both off sends nothing.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Delegates to run_test().
 	 * @param string    $preset Overrides the saved preset when it is one of PRESETS.
 	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
 	 * @return bool
 	 */
 	public static function send_test( string $preset = '', ?bool $leads = null ): bool {
+		return true === self::run_test( $preset, $leads );
+	}
+
+	/**
+	 * Send the test payload, telling a refused test from a failed delivery.
+	 *
+	 * Does what send_test() does, but returns null when nothing went out:
+	 * no webhook URL is saved, no event is enabled, the HubSpot preset is
+	 * tested without form leads or the preset cannot shape the payload.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string    $preset Overrides the saved preset when it is one of PRESETS.
+	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
+	 *
+	 * @return bool|null Whether the receiver accepted the payload, or null when no request was made.
+	 */
+	public static function run_test( string $preset = '', ?bool $leads = null ): ?bool {
 		if ( ! in_array( $preset, self::PRESETS, true ) ) {
 			$preset = self::preset();
 		}
@@ -418,20 +483,20 @@ class ConversionWebhook {
 
 			$shaped = self::shape_for_preset( $payload, $preset );
 			if ( null === $shaped ) {
-				return false;
+				return null;
 			}
 
-			return self::deliver( $shaped, 'test' );
+			return '' === self::url() ? null : self::deliver( $shaped, 'test' );
 		}
 
 		if ( ! $events['orders'] ) {
 			self::record_result( false, __( 'Enable at least one event to send a test', 'utmatra-utm-attribution-and-tracking' ) );
-			return false;
+			return null;
 		}
 
 		if ( 'hubspot' === $preset ) {
 			self::record_result( false, __( 'Enable form leads to test the HubSpot preset', 'utmatra-utm-attribution-and-tracking' ) );
-			return false;
+			return null;
 		}
 
 		$touch = array(
@@ -454,10 +519,10 @@ class ConversionWebhook {
 			$preset
 		);
 		if ( null === $shaped ) {
-			return false;
+			return null;
 		}
 
-		return self::deliver( $shaped, 'test' );
+		return '' === self::url() ? null : self::deliver( $shaped, 'test' );
 	}
 
 	/**

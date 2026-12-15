@@ -57,4 +57,18 @@ class WeeklyEmail {
 	 * @return void
 	 */
 	public static function unschedule(): void {}
+
+	/**
+	 * Send the report (counts the send under `emails` in the test state).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool $force Send even when the weekly email is off.
+	 *
+	 * @return bool Always true.
+	 */
+	public static function send( bool $force = false ): bool {
+		$GLOBALS['utmatra_test']['emails'][] = $force;
+		return $GLOBALS['utmatra_test']['mail_ok'] ?? true;
+	}
 }

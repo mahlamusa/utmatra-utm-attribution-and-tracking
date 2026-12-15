@@ -14,6 +14,7 @@ use Utmatra\Abilities\OptIn;
 use Utmatra\Capabilities;
 use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Services\NotificationsService;
+use Utmatra\Services\Support\ResultAdapter;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -50,7 +51,11 @@ class SendTestWebhook implements AbilityDefinition {
 	public function args(): array {
 		return array(
 			'label'               => __( 'Send a test Utmatra webhook', 'utmatra-utm-attribution-and-tracking' ),
-			'description'         => __( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload.', 'utmatra-utm-attribution-and-tracking' ),
+			'description'         => sprintf(
+				/* translators: %d: seconds a user waits between two test sends. */
+				__( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload. A user can send it once every %d seconds; a test refused before anything was sent does not count.', 'utmatra-utm-attribution-and-tracking' ),
+				NotificationsService::TEST_SEND_INTERVAL
+			),
 			'input_schema'        => self::input_schema(),
 			'output_schema'       => array(
 				'type'       => 'object',
@@ -123,23 +128,28 @@ class SendTestWebhook implements AbilityDefinition {
 	 * after the send, whether or not the receiver accepted the payload.
 	 * Coerces the input to the schema types first: older Abilities API run
 	 * controllers pass query string values such as "false" through as strings.
+	 * A send refused because the user sent one a moment ago returns the 429
+	 * error and fires nothing.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param array<string, mixed> $input Validated input.
 	 *
-	 * @return array{sent: bool}
+	 * @return array{sent: bool}|WP_Error The result, or the 429 `utmatra_test_send_throttled` error.
 	 */
-	public static function execute( $input = array() ): array {
+	public static function execute( $input = array() ) {
 		$input  = rest_sanitize_value_from_schema( (array) $input, self::input_schema(), 'input' );
 		$result = NotificationsService::send_test_webhook(
 			isset( $input['preset'] ) ? (string) $input['preset'] : '',
 			isset( $input['leads'] ) ? (bool) $input['leads'] : null
 		);
+		if ( $result->is_error() ) {
+			return ResultAdapter::to_wp_error( $result );
+		}
 
 		/** This action is documented in src/Abilities/LinkAbilities.php */
 		do_action( 'utmatra_ability_executed', 'utmatra/send-test-webhook', get_current_user_id(), array_keys( $input ) );
 
-		return $result;
+		return $result->data();
 	}
 }

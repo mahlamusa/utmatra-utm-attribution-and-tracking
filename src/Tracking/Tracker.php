@@ -81,12 +81,16 @@ class Tracker {
 	 * collect endpoint's own arguments (`page_url`, `referrer`, `visit`,
 	 * `vid`), events-table column names that record() reads straight from
 	 * `$data`, and common form or credential field names that the beacon
-	 * would otherwise pre-fill on every page. Names starting with `utm_` or
+	 * would otherwise pre-fill on every page, and the WooCommerce order key
+	 * arguments (`key` on order-received and order-pay links, `order` on
+	 * download links), so a custom parameter never captures an order key
+	 * and returns it in reads or the webhook. Names starting with `utm_` or
 	 * `utmatra_` and names ending in `_first` are rejected by rule rather than
 	 * listed here. `ref` is deliberately absent: the referrer-host touch key
 	 * is `rh`, so `ref` stays free for affiliate-style parameters.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Reserves `key` and `order`, the WooCommerce order key arguments.
 	 *
 	 * @var string[]
 	 */
@@ -137,6 +141,9 @@ class Tracker {
 		'user_pass',
 		// The beacon configuration key and the settings input id.
 		'params',
+		// WooCommerce order key arguments.
+		'key',
+		'order',
 	);
 
 	/**

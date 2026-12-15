@@ -82,6 +82,8 @@ class EventsExportService {
 	/**
 	 * Run the export query for a WHERE clause, spread the custom parameters
 	 * and strip the WooCommerce order key from destinations and referrers.
+	 * A custom parameter value holding an order key is exported empty, as
+	 * event reads leave it out (see EventsService::format_event()).
 	 *
 	 * @since 1.1.0
 	 *
@@ -124,7 +126,8 @@ class EventsExportService {
 			$decoded = json_decode( (string) ( $row['custom'] ?? '' ), true );
 			unset( $rows[ $index ]['custom'] );
 			foreach ( $custom_params as $name ) {
-				$rows[ $index ][ $name ] = isset( $decoded[ $name ] ) ? (string) $decoded[ $name ] : '';
+				$value                   = isset( $decoded[ $name ] ) ? (string) $decoded[ $name ] : '';
+				$rows[ $index ][ $name ] = OrderKeyStripper::contains_order_key( $value ) ? '' : $value;
 			}
 		}
 
