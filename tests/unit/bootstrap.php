@@ -324,7 +324,8 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 if ( ! function_exists( 'sanitize_title' ) ) {
 	/**
 	 * Stub of sanitize_title(): lowercases, percent-encodes non-ASCII bytes
-	 * the way utf8_uri_encode() does and dashes everything else.
+	 * the way utf8_uri_encode() does, dashes everything else and collapses
+	 * dash runs.
 	 *
 	 * @since 1.1.0
 	 *
@@ -342,6 +343,7 @@ if ( ! function_exists( 'sanitize_title' ) ) {
 			$title
 		);
 		$title = (string) preg_replace( '/[^%a-z0-9_\-]+/', '-', $title );
+		$title = (string) preg_replace( '/-+/', '-', $title );
 		return trim( $title, '-' );
 	}
 }
@@ -520,14 +522,14 @@ function do_action( $hook, ...$args ) {
 }
 
 /**
- * Stub of get_current_user_id().
+ * Stub of get_current_user_id(); 7 unless the test state sets `user_id`.
  *
  * @since 1.1.0
  *
  * @return int
  */
 function get_current_user_id() {
-	return 7;
+	return $GLOBALS['utmatra_test']['user_id'] ?? 7;
 }
 
 /**
@@ -1003,6 +1005,178 @@ function rest_sanitize_value_from_schema( $value, $args, $param = '' ) {
 	return $value;
 }
 
+/**
+ * Stub of get_transient(); reads `transients` in the test state.
+ *
+ * @since 1.1.0
+ *
+ * @param string $transient Transient name.
+ *
+ * @return mixed The stored value, or false when none.
+ */
+function get_transient( $transient ) {
+	return $GLOBALS['utmatra_test']['transients'][ $transient ] ?? false;
+}
+
+/**
+ * Stub of set_transient(); stores the value under `transients` (no expiry).
+ *
+ * @since 1.1.0
+ *
+ * @param string $transient  Transient name.
+ * @param mixed  $value      Value.
+ * @param int    $expiration Ignored.
+ *
+ * @return true
+ */
+function set_transient( $transient, $value, $expiration = 0 ) {
+	$GLOBALS['utmatra_test']['transients'][ $transient ] = $value;
+	return true;
+}
+
+/**
+ * Stub of delete_transient(); removes the value from `transients`.
+ *
+ * @since 1.1.0
+ *
+ * @param string $transient Transient name.
+ *
+ * @return true
+ */
+function delete_transient( $transient ) {
+	unset( $GLOBALS['utmatra_test']['transients'][ $transient ] );
+	return true;
+}
+
+/**
+ * Stub of _n().
+ *
+ * @since 1.1.0
+ *
+ * @param string $single Singular text.
+ * @param string $plural Plural text.
+ * @param int    $number Count.
+ * @param string $domain Ignored.
+ *
+ * @return string
+ */
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+
+/**
+ * Stub of wp_json_encode().
+ *
+ * @since 1.1.0
+ *
+ * @param mixed $data  Data.
+ * @param int   $flags JSON flags.
+ *
+ * @return string|false
+ */
+function wp_json_encode( $data, $flags = 0 ) {
+	return json_encode( $data, $flags ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- the stub of the wrapper itself.
+}
+
+/**
+ * Stub of wp_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
+ *
+ * @since 1.1.0
+ *
+ * @param string               $url  URL.
+ * @param array<string, mixed> $args Request arguments.
+ *
+ * @return array<string, mixed>
+ */
+function wp_remote_post( $url, $args = array() ) {
+	$GLOBALS['utmatra_test']['http'][] = array(
+		'url'  => $url,
+		'args' => $args,
+	);
+	return array(
+		'response' => array( 'code' => $GLOBALS['utmatra_test']['http_code'] ?? 200 ),
+		'body'     => '',
+	);
+}
+
+/**
+ * Stub of wp_strip_all_tags().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text Text.
+ *
+ * @return string
+ */
+function wp_strip_all_tags( $text ) {
+	return trim( strip_tags( (string) $text ) );
+}
+
+/**
+ * Stub of is_wp_error().
+ *
+ * @since 1.1.0
+ *
+ * @param mixed $thing Value.
+ *
+ * @return bool
+ */
+function is_wp_error( $thing ) {
+	return $thing instanceof WP_Error;
+}
+
+/**
+ * Stub of wp_remote_retrieve_response_code().
+ *
+ * @since 1.1.0
+ *
+ * @param array<string, mixed> $response Response.
+ *
+ * @return int
+ */
+function wp_remote_retrieve_response_code( $response ) {
+	return (int) ( $response['response']['code'] ?? 0 );
+}
+
+/**
+ * Stub of wp_remote_retrieve_body().
+ *
+ * @since 1.1.0
+ *
+ * @param array<string, mixed> $response Response.
+ *
+ * @return string
+ */
+function wp_remote_retrieve_body( $response ) {
+	return (string) ( $response['body'] ?? '' );
+}
+
+/**
+ * Stub of is_email().
+ *
+ * @since 1.1.0
+ *
+ * @param string $email Candidate address.
+ *
+ * @return string|false
+ */
+function is_email( $email ) {
+	return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+}
+
+/**
+ * Stub of remove_accents(); returns the text unchanged.
+ *
+ * @since 1.1.0
+ *
+ * @param string $text Text.
+ *
+ * @return string
+ */
+function remove_accents( $text ) {
+	return $text;
+}
+
 $utmatra_src = dirname( __DIR__, 2 ) . '/src/';
 require_once $utmatra_src . 'Tracking/Attribution.php';
 require_once $utmatra_src . 'Tracking/Tracker.php';
@@ -1016,10 +1190,12 @@ require_once $utmatra_src . 'Services/Support/DateRange.php';
 require_once $utmatra_src . 'Services/Support/InputValue.php';
 require_once $utmatra_src . 'Services/Support/OptionLock.php';
 require_once $utmatra_src . 'Services/Support/UtmNormalizer.php';
+require_once $utmatra_src . 'Services/Support/OrderKeyStripper.php';
 require_once $utmatra_src . 'Services/LinkValidator.php';
 require_once $utmatra_src . 'Services/PresetsService.php';
 require_once $utmatra_src . 'Services/LinksService.php';
 require_once $utmatra_src . 'Rest/Controllers/RequestInput.php';
+require_once $utmatra_src . 'Rest/Controllers/RouteArgs.php';
 require_once $utmatra_src . 'Rest/Controllers/LinksController.php';
 require_once $utmatra_src . 'Rest/Controllers/PresetsController.php';
 require_once $utmatra_src . 'Services/SettingsService.php';
@@ -1030,6 +1206,7 @@ require_once $utmatra_src . 'Services/StatsBreakdowns.php';
 require_once $utmatra_src . 'Services/StatsService.php';
 require_once $utmatra_src . 'Rest/Controllers/StatsController.php';
 require_once $utmatra_src . 'Services/EventsService.php';
+require_once $utmatra_src . 'Services/EventsExportService.php';
 require_once $utmatra_src . 'Rest/Controllers/EventsController.php';
 require_once $utmatra_src . 'Services/NotificationsService.php';
 require_once $utmatra_src . 'Rest/Controllers/NotificationsController.php';

@@ -12,8 +12,7 @@ namespace Utmatra\Services;
 use stdClass;
 use Utmatra\DB\Schema;
 use Utmatra\Services\Support\DateRange;
-use Utmatra\Tracking\Tracker;
-use Utmatra\Tracking\TrafficSource;
+use Utmatra\Services\Support\OrderKeyStripper;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -49,6 +48,15 @@ class EventsService {
 	 * @var int
 	 */
 	public const REST_EXPORT_LIMIT = 10000;
+
+	/**
+	 * Largest events page size.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var int
+	 */
+	public const MAX_PER_PAGE = 200;
 
 	/**
 	 * Paginated, filterable event rows, newest first.
@@ -97,7 +105,7 @@ class EventsService {
 				break;
 		}
 
-		$per_page = min( 200, max( 1, absint( $args['per_page'] ?? 50 ) ) );
+		$per_page = min( self::MAX_PER_PAGE, max( 1, absint( $args['per_page'] ?? 50 ) ) );
 		$page     = max( 1, absint( $args['page'] ?? 1 ) );
 		$offset   = ( $page - 1 ) * $per_page;
 
@@ -131,7 +139,7 @@ class EventsService {
 	 * is set; every row carries its `channel`, its `visitor_id` (directly
 	 * after `order_total`) and one key per configured custom parameter
 	 * (empty string when the row has no value; the raw `custom` JSON column
-	 * is never returned).
+	 * is never returned). Delegates to EventsExportService.
 	 *
 	 * @since 1.1.0 Moved from RestController::export_events(); the row cap is an argument.
 	 *
@@ -141,14 +149,14 @@ class EventsService {
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function export( array $args, int $limit ): array {
-		return self::export_rows( self::export_where( $args ), $limit );
+		return EventsExportService::export( $args, $limit );
 	}
 
 	/**
 	 * A capped export sample with the totals an agent needs to judge it.
 	 *
 	 * Counts the matching rows only when the sample is full, since a shorter
-	 * sample already holds every match.
+	 * sample already holds every match. Delegates to EventsExportService.
 	 *
 	 * @since 1.1.0
 	 *
@@ -158,24 +166,7 @@ class EventsService {
 	 * @return array{rows: array<int, array<string, mixed>>, returned: int, total_rows: int, truncated: bool}
 	 */
 	public static function export_sample( array $args, int $limit ): array {
-		global $wpdb;
-		$where    = self::export_where( $args );
-		$rows     = self::export_rows( $where, $limit );
-		$returned = count( $rows );
-		$total    = $returned;
-
-		if ( $returned >= $limit ) {
-			$table = esc_sql( Schema::table() );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- real-time analytics table; $table/$where are built through esc_sql()/$wpdb->prepare()
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE {$where}" );
-		}
-
-		return array(
-			'rows'       => $rows,
-			'returned'   => $returned,
-			'total_rows' => $total,
-			'truncated'  => $total > $returned,
-		);
+		return EventsExportService::sample( $args, $limit );
 	}
 
 	/**
@@ -218,9 +209,10 @@ class EventsService {
 	 * response encodes `{}` and never `[]`. `ip_hash` and `user_agent` are
 	 * never selected (see EVENT_COLUMNS). The WooCommerce order key is
 	 * removed from the destination and referrer (see public_destination()
-	 * and without_order_key()).
+	 * and OrderKeyStripper::strip()), and a custom parameter value holding
+	 * one is left out (see public_custom()).
 	 *
-	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination and referrer.
+	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination, the referrer and the custom parameter values.
 	 *
 	 * @param array<string, mixed> $row Event row (ARRAY_A).
 	 *
@@ -248,13 +240,13 @@ class EventsService {
 			'li_fat_id'     => (string) ( $row['li_fat_id'] ?? '' ),
 			'twclid'        => (string) ( $row['twclid'] ?? '' ),
 			'destination'   => self::public_destination( $row ),
-			'referrer'      => self::without_order_key( (string) ( $row['referrer'] ?? '' ) ),
+			'referrer'      => OrderKeyStripper::strip( (string) ( $row['referrer'] ?? '' ) ),
 			'is_conversion' => (bool) (int) ( $row['is_conversion'] ?? 0 ),
 			'touch'         => (string) ( $row['touch'] ?? '' ),
 			'order_total'   => ( isset( $row['order_total'] ) && null !== $row['order_total'] && '' !== $row['order_total'] ) ? (float) $row['order_total'] : null,
 			'device'        => (string) ( $row['device'] ?? '' ),
 			'channel'       => (string) ( $row['channel'] ?? '' ),
-			'custom'        => ( $custom instanceof stdClass ) ? $custom : new stdClass(),
+			'custom'        => ( $custom instanceof stdClass ) ? self::public_custom( $custom ) : new stdClass(),
 			'meta'          => ( $meta instanceof stdClass ) ? $meta : new stdClass(),
 			'kind'          => self::event_kind( $row ),
 		);
@@ -267,7 +259,7 @@ class EventsService {
 	 * argument is the WooCommerce order key: for a guest order it opens the
 	 * order's thank-you page and pay link. Order rows lose any `key`
 	 * argument; every other row loses it only when it holds a WooCommerce
-	 * order key (see without_order_key()).
+	 * order key (see OrderKeyStripper::strip()). Shared with the export.
 	 *
 	 * @since 1.1.0
 	 *
@@ -275,138 +267,31 @@ class EventsService {
 	 *
 	 * @return string
 	 */
-	private static function public_destination( array $row ): string {
-		return self::without_order_key( (string) ( $row['destination'] ?? '' ), 'order' === self::event_kind( $row ) );
+	public static function public_destination( array $row ): string {
+		return OrderKeyStripper::strip( (string) ( $row['destination'] ?? '' ), 'order' === self::event_kind( $row ) );
 	}
 
 	/**
-	 * A URL without its WooCommerce order key.
+	 * An event's custom parameter values without the ones holding an order key.
 	 *
-	 * Visit, incoming and lead rows store the landing or form page and every
-	 * row stores the referring page, so an order-received, order-pay or
-	 * download link carries its order key into them (as `key`, or as `order`
-	 * on download links, or inside an encoded URL such as `redirect_to`).
-	 * Every query argument whose decoded pair contains `wc_order_` (any
-	 * case, duplicates and array forms included; a bracketed name drops the
-	 * whole argument, and nameless pairs go together) is removed, plus `key`
-	 * whatever it holds when `$any_key` is set. Names are compared as PHP
-	 * parses them (decoded, `[]` dropped, `.` and spaces read as `_`). The
-	 * remaining pairs and the fragment are kept exactly as stored, and a URL
-	 * without such an argument is returned unchanged.
-	 *
-	 * @since 1.1.0
-	 * @since 1.1.0 Keeps the remaining query pairs as stored instead of rebuilding the query string.
-	 *
-	 * @param string $url     Stored URL.
-	 * @param bool   $any_key Whether to remove a `key` argument whatever its value.
-	 *
-	 * @return string
-	 */
-	private static function without_order_key( string $url, bool $any_key = false ): string {
-		$fragment = '';
-		$hash     = strpos( $url, '#' );
-		if ( false !== $hash ) {
-			$fragment = substr( $url, $hash );
-			$url      = substr( $url, 0, $hash );
-		}
-		$question = strpos( $url, '?' );
-		if ( false === $question ) {
-			return $url . $fragment;
-		}
-
-		$pairs = array();
-		$names = array();
-		foreach ( explode( '&', substr( $url, $question + 1 ) ) as $pair ) {
-			// The argument name as PHP parses it (decoded, `[]` dropped).
-			wp_parse_str( explode( '=', $pair, 2 )[0] . '=', $parsed );
-			$name = (string) key( $parsed );
-			if ( ( $any_key && 'key' === $name ) || false !== stripos( urldecode( $pair ), 'wc_order_' ) ) {
-				$names[ $name ] = true;
-			}
-			$pairs[] = array( $name, $pair );
-		}
-		if ( ! $names ) {
-			return $url . $fragment;
-		}
-
-		$kept = array();
-		foreach ( $pairs as $pair ) {
-			if ( ! isset( $names[ $pair[0] ] ) ) {
-				$kept[] = $pair[1];
-			}
-		}
-		$query = implode( '&', $kept );
-
-		return substr( $url, 0, $question ) . ( '' === $query ? '' : '?' . $query ) . $fragment;
-	}
-
-	/**
-	 * Run the export query for a WHERE clause, spread the custom parameters
-	 * and strip the WooCommerce order key from destinations and referrers.
+	 * Before `key` and `order` were reserved names, a site could track `key`
+	 * as a custom parameter, and rows captured on an order-received or
+	 * order-pay page then store the WooCommerce order key as its value. Such
+	 * a value is left out; every other value is returned as stored.
 	 *
 	 * @since 1.1.0
 	 *
-	 * @param string $where Prepared SQL WHERE clause (without the WHERE keyword).
-	 * @param int    $limit Maximum number of rows.
+	 * @param stdClass $custom Decoded `custom` column.
 	 *
-	 * @return array<int, array<string, mixed>>
+	 * @return stdClass
 	 */
-	private static function export_rows( string $where, int $limit ): array {
-		global $wpdb;
-		$table        = esc_sql( Schema::table() );
-		$channel_case = TrafficSource::sql_channel_expression();
-		$limit        = max( 1, $limit );
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$rows = $wpdb->get_results(
-			"SELECT clicked_at, link_id, {$channel_case} AS channel, utm_source, utm_medium, utm_campaign, utm_id, utm_term, utm_content,
-			        gclid, fbclid, msclkid, ttclid, li_fat_id, twclid, destination, referrer, is_conversion, order_total, visitor_id, custom
-			 FROM {$table}
-			 WHERE {$where}
-			 ORDER BY clicked_at DESC
-			 LIMIT {$limit}",
-			ARRAY_A
-		);
-		// phpcs:enable
-
-		// Spread the `custom` JSON object into one plain key per configured
-		// custom parameter name (empty string when the row carries no value),
-		// so the client-side CSV gains a column per custom parameter. Plain
-		// names are safe as keys: every events-table column name is reserved.
-		$custom_params = Tracker::custom_params();
-		foreach ( (array) $rows as $index => $row ) {
-			if ( isset( $row['destination'] ) ) {
-				$rows[ $index ]['destination'] = self::public_destination( $row );
-			}
-			if ( isset( $row['referrer'] ) ) {
-				$rows[ $index ]['referrer'] = self::without_order_key( (string) $row['referrer'] );
-			}
-
-			$decoded = json_decode( (string) ( $row['custom'] ?? '' ), true );
-			unset( $rows[ $index ]['custom'] );
-			foreach ( $custom_params as $name ) {
-				$rows[ $index ][ $name ] = isset( $decoded[ $name ] ) ? (string) $decoded[ $name ] : '';
+	private static function public_custom( stdClass $custom ): stdClass {
+		foreach ( get_object_vars( $custom ) as $name => $value ) {
+			if ( is_string( $value ) && OrderKeyStripper::contains_order_key( $value ) ) {
+				unset( $custom->$name );
 			}
 		}
 
-		return array_values( (array) $rows );
-	}
-
-	/**
-	 * The export WHERE clause: the date range, minus untagged landing visits
-	 * unless `include_visits` is set.
-	 *
-	 * @since 1.1.0
-	 *
-	 * @param array<string, mixed> $args Keys: period, campaign, since, until, include_visits.
-	 *
-	 * @return string Prepared SQL WHERE clause (without the WHERE keyword).
-	 */
-	private static function export_where( array $args ): string {
-		$where = DateRange::where_from_args( $args );
-		if ( empty( $args['include_visits'] ) ) {
-			$where .= " AND link_id != 'visit'";
-		}
-		return $where;
+		return $custom;
 	}
 }

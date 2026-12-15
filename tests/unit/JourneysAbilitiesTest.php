@@ -47,6 +47,9 @@ return array(
 		utmatra_assert_same( array( 'period', 'since', 'until', 'page', 'per_page' ), array_keys( $list ) );
 		utmatra_assert_same( ListJourneys::DEFAULT_PER_PAGE, $list['per_page']['default'] );
 		utmatra_assert_same( 10, ListJourneys::DEFAULT_PER_PAGE );
+		utmatra_assert_same( 1, $list['page']['minimum'] );
+		utmatra_assert_same( 1, $list['per_page']['minimum'] );
+		utmatra_assert_same( 100, $list['per_page']['maximum'] );
 
 		$get = ( new GetJourney() )->args()['input_schema'];
 		utmatra_assert_same( array( 'visitor_id' ), $get['required'] );

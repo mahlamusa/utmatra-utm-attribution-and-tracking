@@ -1333,6 +1333,18 @@ body.utmatra-drawer-open {
 	left: 18px;
 }
 
+/* Read-only settings: a disabled fieldset with no box of its own. */
+.utmatra-settings-fieldset {
+	min-width: 0;
+	margin:    0;
+	padding:   0;
+	border:    0;
+}
+
+.utmatra-switch__input:disabled + .utmatra-switch__track {
+	opacity: 0.5;
+}
+
 .utmatra-savebar {
 	position:        sticky;
 	bottom:          0;

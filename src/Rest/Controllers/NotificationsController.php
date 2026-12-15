@@ -9,7 +9,9 @@
 
 namespace Utmatra\Rest\Controllers;
 
+use Utmatra\Admin\RestController;
 use Utmatra\Services\NotificationsService;
+use Utmatra\Services\Support\ResultAdapter;
 use WP_REST_Request;
 use WP_REST_Response;
 
@@ -19,11 +21,51 @@ defined( 'ABSPATH' ) || exit;
  * NotificationsController
  *
  * Passes the route arguments to NotificationsService and returns its
- * `{ sent }` body. The routes themselves are registered by RestController.
+ * `{ sent }` body, or its 429 `{ message }` when the user sent the same
+ * test a moment ago. The routes are registered by register_routes().
  *
  * @since 1.1.0
  */
 class NotificationsController {
+
+	/**
+	 * Register POST utmatra/v1/test-email and POST utmatra/v1/test-webhook.
+	 *
+	 * Called by RestController::register_routes() on `rest_api_init`.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return void
+	 */
+	public static function register_routes(): void {
+		register_rest_route(
+			'utmatra/v1',
+			'/test-email',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'send_test_email' ),
+				'permission_callback' => array( RestController::class, 'check_settings_permission' ),
+			)
+		);
+
+		register_rest_route(
+			'utmatra/v1',
+			'/test-webhook',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( self::class, 'send_test_webhook' ),
+				'permission_callback' => array( RestController::class, 'check_settings_permission' ),
+				'args'                => array(
+					'preset' => array(
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'leads'  => array(
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+				),
+			)
+		);
+	}
 
 	/**
 	 * POST utmatra/v1/test-email — send the weekly summary now.
@@ -32,12 +74,12 @@ class NotificationsController {
 	 * the email and confirm delivery works before enabling the schedule.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService.
+	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService and answers 429 when the user sent a test email a moment ago.
 	 *
 	 * @return WP_REST_Response
 	 */
 	public static function send_test_email(): WP_REST_Response {
-		return new WP_REST_Response( NotificationsService::send_test_email(), 200 );
+		return ResultAdapter::to_rest_response( NotificationsService::send_test_email() );
 	}
 
 	/**
@@ -50,18 +92,18 @@ class NotificationsController {
 	 * configured or no event is enabled.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService.
+	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService and answers 429 when the user sent a test webhook a moment ago.
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 *
 	 * @return WP_REST_Response
 	 */
 	public static function send_test_webhook( WP_REST_Request $request ): WP_REST_Response {
-		$body = NotificationsService::send_test_webhook(
+		$result = NotificationsService::send_test_webhook(
 			(string) $request->get_param( 'preset' ),
 			$request->has_param( 'leads' ) ? (bool) $request->get_param( 'leads' ) : null
 		);
 
-		return new WP_REST_Response( $body, 200 );
+		return ResultAdapter::to_rest_response( $result );
 	}
 }

@@ -44,6 +44,18 @@ return array(
 		utmatra_assert_false( array_key_exists( 'user_agent', $event ) );
 	},
 
+	'format event leaves out a custom value holding an order key' => static function () {
+		$event = EventsService::format_event(
+			array(
+				'id'     => 1,
+				'custom' => '{"key":"wc_order_abc","coupon":"C1","next":"%2F%3Fkey%3Dwc%255Forder_x","n":3}',
+			)
+		);
+
+		utmatra_assert_same( array( 'coupon' => 'C1', 'n' => 3 ), get_object_vars( $event['custom'] ) );
+		utmatra_assert_instance_of( stdClass::class, EventsService::format_event( array( 'id' => 1, 'custom' => '{"key":"wc_order_abc"}' ) )['custom'] );
+	},
+
 	'format event order total is null when empty'        => static function () {
 		utmatra_assert_same( null, EventsService::format_event( array( 'id' => 1, 'order_total' => '' ) )['order_total'] );
 		utmatra_assert_same( null, EventsService::format_event( array( 'id' => 1 ) )['order_total'] );
@@ -127,7 +139,7 @@ return array(
 		$urls = array(
 			'https://example.test/?key=wc_order_abc&ref.id=7&tags[]=a&tags[]=b' => 'https://example.test/?ref.id=7&tags[]=a&tags[]=b',
 			'https://example.test/?c%20d=1&q=a+b&e=&key=wc_order_abc&f'         => 'https://example.test/?c%20d=1&q=a+b&e=&f',
-			'https://example.test/?key=wc_order_abc&lang=en#a?b&key=wc_order_x' => 'https://example.test/?lang=en#a?b&key=wc_order_x',
+			'https://example.test/?key=wc_order_abc&lang=en#a?b&key=wc_order_x' => 'https://example.test/?lang=en#a?b',
 			'https://example.test/path/?key=wc_order_abc#top'                    => 'https://example.test/path/#top',
 			'https://example.test/?ref.id=wc_order_abc&ref_id=7&a=1'            => 'https://example.test/?a=1',
 			'https://example.test/?tags[]=x&tags[]=wc_order_abc&a=1'            => 'https://example.test/?a=1',
@@ -200,6 +212,25 @@ return array(
 		utmatra_assert_false( array_key_exists( 'custom', $rows[0] ) );
 		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][0], 'LIMIT 10000' ) );
 		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][0], "AND link_id != 'visit'" ) );
+	},
+
+	'export empties a custom value holding an order key' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_custom_params'] = array( 'promo' );
+		$GLOBALS['utmatra_test']['db_rows']                          = array(
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":"wc_order_abc"}',
+			),
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":"SAVE10"}',
+			),
+		);
+
+		$rows = EventsService::export( array(), EventsService::REST_EXPORT_LIMIT );
+
+		utmatra_assert_same( '', $rows[0]['promo'] );
+		utmatra_assert_same( 'SAVE10', $rows[1]['promo'] );
 	},
 
 	'export keeps a non woocommerce key on non order rows' => static function () {

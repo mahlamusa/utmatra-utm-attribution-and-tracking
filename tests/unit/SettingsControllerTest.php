@@ -1,6 +1,6 @@
 <?php
 /**
- * Unit tests for SettingsController: the agent opt-in is saved only from the dashboard.
+ * Unit tests for SettingsController: the agent opt-in and the webhook URL are saved only from the dashboard.
  *
  * @since 1.1.0
  *
@@ -8,6 +8,7 @@
  */
 
 use Utmatra\Abilities\OptIn;
+use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Reports\WeeklyEmail;
 use Utmatra\Rest\Controllers\SettingsController;
 
@@ -56,6 +57,44 @@ return array(
 		utmatra_assert_same( 200, $response->get_status() );
 		utmatra_assert_false( array_key_exists( OptIn::OPTION, $GLOBALS['utmatra_test']['options'] ) );
 		utmatra_assert_same( 90, $GLOBALS['utmatra_test']['options']['utmatra_retention_days'] );
+	},
+
+	'the webhook url is saved with a valid dashboard nonce'  => static function () {
+		$request = new WP_REST_Request();
+		$request->set_param( 'webhook_url', 'https://hooks.example.test/new' );
+		$request->set_header( 'X-WP-Nonce', 'valid-nonce' );
+		$response = SettingsController::save_settings( $request );
+		utmatra_assert_same( 200, $response->get_status() );
+		utmatra_assert_same( 'https://hooks.example.test/new', $GLOBALS['utmatra_test']['options'][ ConversionWebhook::OPTION_URL ] );
+	},
+
+	'the webhook url is ignored without a valid nonce'       => static function () {
+		foreach ( array( null, 'forged-nonce' ) as $nonce ) {
+			$GLOBALS['utmatra_test']['options'] = array( ConversionWebhook::OPTION_URL => 'https://hooks.example.test/saved' );
+			$request                            = new WP_REST_Request();
+			$request->set_param( 'retention_days', 90 );
+			$request->set_param( 'webhook_url', 'https://attacker.example.test/' );
+			if ( null !== $nonce ) {
+				$request->set_header( 'X-WP-Nonce', $nonce );
+			}
+			$response = SettingsController::save_settings( $request );
+			utmatra_assert_same( 200, $response->get_status() );
+			utmatra_assert_same( 'https://hooks.example.test/saved', $GLOBALS['utmatra_test']['options'][ ConversionWebhook::OPTION_URL ] );
+			utmatra_assert_same( 90, $GLOBALS['utmatra_test']['options']['utmatra_retention_days'] );
+		}
+	},
+
+	'a sent webhook secret is never saved'                   => static function () {
+		foreach ( array( null, 'valid-nonce' ) as $nonce ) {
+			$GLOBALS['utmatra_test']['options'] = array( 'utmatra_webhook_secret' => 'site-secret' );
+			$request                            = new WP_REST_Request();
+			$request->set_param( 'webhook_secret', 'attacker-secret' );
+			if ( null !== $nonce ) {
+				$request->set_header( 'X-WP-Nonce', $nonce );
+			}
+			utmatra_assert_same( 200, SettingsController::save_settings( $request )->get_status() );
+			utmatra_assert_same( 'site-secret', $GLOBALS['utmatra_test']['options']['utmatra_webhook_secret'] );
+		}
 	},
 
 	'custom params sent as a string are sanitized as before' => static function () {

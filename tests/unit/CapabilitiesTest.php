@@ -144,8 +144,58 @@ return array(
 	},
 
 	'maybe upgrade grants a site upgraded from 1.0.0' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_db_version'] = '5';
 		Capabilities::maybe_upgrade();
 		utmatra_assert_true( $GLOBALS['utmatra_test']['roles']['administrator'][ Capabilities::VIEW_REPORTS ] ?? false );
+	},
+
+	'an upgrade from 1.0.0 carries the tiers to manage_options roles' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_db_version'] = '5';
+		$GLOBALS['utmatra_test']['roles']['site_manager']         = array(
+			'manage_options' => true,
+			'read'           => true,
+		);
+		$GLOBALS['utmatra_test']['logged_in'] = true;
+		Capabilities::maybe_upgrade();
+		$roles = $GLOBALS['utmatra_test']['roles'];
+		utmatra_assert_true( $roles['site_manager'][ Capabilities::VIEW_REPORTS ] ?? false );
+		utmatra_assert_true( $roles['site_manager'][ Capabilities::MANAGE_LINKS ] ?? false );
+		utmatra_assert_true( $roles['site_manager'][ Capabilities::MANAGE_SETTINGS ] ?? false );
+		utmatra_assert_true( $roles['administrator'][ Capabilities::MANAGE_SETTINGS ] ?? false );
+		utmatra_assert_false( isset( $roles['editor'][ Capabilities::VIEW_REPORTS ] ), 'roles without manage_options are untouched' );
+		utmatra_assert_same( 1, $GLOBALS['utmatra_test']['role_caps_refreshed'], 'the current user is refreshed once, after every grant' );
+	},
+
+	'an upgrade skips a role denied manage_options' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_db_version'] = '5';
+		$GLOBALS['utmatra_test']['roles']['denied']               = array( 'manage_options' => false );
+		Capabilities::maybe_upgrade();
+		utmatra_assert_false( isset( $GLOBALS['utmatra_test']['roles']['denied'][ Capabilities::VIEW_REPORTS ] ) );
+	},
+
+	'a fresh install grants the administrator only' => static function () {
+		$GLOBALS['utmatra_test']['roles']['site_manager'] = array( 'manage_options' => true );
+		Capabilities::maybe_upgrade();
+		utmatra_assert_true( $GLOBALS['utmatra_test']['roles']['administrator'][ Capabilities::VIEW_REPORTS ] ?? false );
+		utmatra_assert_false( isset( $GLOBALS['utmatra_test']['roles']['site_manager'][ Capabilities::VIEW_REPORTS ] ) );
+	},
+
+	'a later load does not restore a removed tier' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_db_version'] = '5';
+		$GLOBALS['utmatra_test']['roles']['site_manager']         = array( 'manage_options' => true );
+		Capabilities::maybe_upgrade();
+		get_role( 'site_manager' )->remove_cap( Capabilities::MANAGE_SETTINGS );
+		Capabilities::maybe_upgrade();
+		utmatra_assert_false( isset( $GLOBALS['utmatra_test']['roles']['site_manager'][ Capabilities::MANAGE_SETTINGS ] ) );
+	},
+
+	'reactivation grants the administrator only'  => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_db_version']           = '5';
+		$GLOBALS['utmatra_test']['options'][ Capabilities::VERSION_OPTION ] = '1.1.0';
+		$GLOBALS['utmatra_test']['roles']['site_manager']                   = array( 'manage_options' => true );
+		Capabilities::register();
+		utmatra_assert_true( $GLOBALS['utmatra_test']['roles']['administrator'][ Capabilities::VIEW_REPORTS ] ?? false );
+		utmatra_assert_false( isset( $GLOBALS['utmatra_test']['roles']['site_manager'][ Capabilities::VIEW_REPORTS ] ) );
 	},
 
 	'register refreshes a logged-in user\'s caps'  => static function () {

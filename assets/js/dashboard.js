@@ -17,7 +17,7 @@
 	'use strict';
 
 	// ── Config ────────────────────────────────────────────────────────────────
-	const { apiBase, nonce, wooActive, currencySymbol, settings, cachePlugin } = utmatraData;
+	const { apiBase, nonce, wooActive, currencySymbol, settings, cachePlugin, canManageLinks } = utmatraData;
 
 	// Translated strings, added by the dashboard view with wp_add_inline_script().
 	const i18n = window.utmatraI18n || {};
@@ -1218,23 +1218,25 @@
 			const row = elLinksTbody.insertRow();
 			row.dataset.linkId = link.id;
 
-			// Bulk-select checkbox.
+			// Bulk-select checkbox, only for users who can delete links.
 			const cbCell = row.insertCell();
 			cbCell.className = 'check-column';
-			const cb = document.createElement( 'input' );
-			cb.type    = 'checkbox';
-			cb.className = 'utmatra-row-select';
-			cb.checked = selectedLinks.has( link.id );
-			cb.setAttribute( 'aria-label', fmt( i18n.selectLink || 'Select %s', link.label ) );
-			cb.addEventListener( 'change', function () {
-				if ( cb.checked ) {
-					selectedLinks.add( link.id );
-				} else {
-					selectedLinks.delete( link.id );
-				}
-				updateBulkDeleteButton();
-			} );
-			cbCell.appendChild( cb );
+			if ( canManageLinks ) {
+				const cb = document.createElement( 'input' );
+				cb.type    = 'checkbox';
+				cb.className = 'utmatra-row-select';
+				cb.checked = selectedLinks.has( link.id );
+				cb.setAttribute( 'aria-label', fmt( i18n.selectLink || 'Select %s', link.label ) );
+				cb.addEventListener( 'change', function () {
+					if ( cb.checked ) {
+						selectedLinks.add( link.id );
+					} else {
+						selectedLinks.delete( link.id );
+					}
+					updateBulkDeleteButton();
+				} );
+				cbCell.appendChild( cb );
+			}
 
 			// Label + row actions.
 			const labelCell = row.insertCell();
@@ -1268,7 +1270,7 @@
 				toggleQrRow( link, row, qr.button );
 			} );
 
-			const copy = makeRowAction( 'copy', 'utmatra-copy-link-btn', i18n.copyLink || 'Copy link', null, false );
+			const copy = makeRowAction( 'copy', 'utmatra-copy-link-btn', i18n.copyLink || 'Copy link', null, ! canManageLinks );
 			copy.button.setAttribute( 'aria-label', fmt( i18n.copyLinkFor || 'Copy short link for %s', link.label ) );
 			copy.button.addEventListener( 'click', function () {
 				copyWithTextFeedback( copy.button, link.redirect_url );
@@ -1290,7 +1292,8 @@
 				}, 3000 );
 			} );
 
-			[ edit, dup, qr, copy, del ].forEach( function ( a ) {
+			// Edit, Duplicate and Delete need the manage links tier.
+			( canManageLinks ? [ edit, dup, qr, copy, del ] : [ qr, copy ] ).forEach( function ( a ) {
 				actions.appendChild( a.wrap );
 			} );
 			labelCell.appendChild( actions );
@@ -2668,7 +2671,9 @@
 				consent_category: elConsentCategory ? elConsentCategory.value : 'marketing',
 				track_visits:   elTrackVisits ? elTrackVisits.checked : true,
 				custom_params:  elCustomParams ? elCustomParams.value.trim() : '',
-				allow_agent_settings: elAllowAgents ? elAllowAgents.checked : false,
+				// Left out while a filter forces the opt-in (the switch is
+				// disabled), so the stored option keeps its own value.
+				allow_agent_settings: elAllowAgents && ! elAllowAgents.disabled ? elAllowAgents.checked : undefined,
 			} ),
 		} ).then( function ( body ) {
 			elRetention.value  = body.retention_days;

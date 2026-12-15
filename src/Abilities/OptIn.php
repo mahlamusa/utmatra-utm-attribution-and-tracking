@@ -41,6 +41,34 @@ class OptIn {
 	 * @return bool
 	 */
 	public static function allowed(): bool {
+		return self::filtered( 1 === (int) get_option( self::OPTION, 0 ) );
+	}
+
+	/**
+	 * Whether a filter decides the opt-in whatever the option holds.
+	 *
+	 * True when the `utmatra_abilities_allow_settings_writes` filter gives
+	 * the same answer for the option on and off, so changing the option in
+	 * the dashboard would have no effect.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return bool
+	 */
+	public static function forced(): bool {
+		return self::filtered( true ) === self::filtered( false );
+	}
+
+	/**
+	 * Run the opt-in filter for a given option state.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool $option_on Whether the option is on.
+	 *
+	 * @return bool
+	 */
+	private static function filtered( bool $option_on ): bool {
 		/**
 		 * Filters whether the settings-tier abilities may run.
 		 *
@@ -48,7 +76,7 @@ class OptIn {
 		 *
 		 * @param bool $allowed Whether the `utmatra_allow_agent_settings` option is on.
 		 */
-		return (bool) apply_filters( 'utmatra_abilities_allow_settings_writes', 1 === (int) get_option( self::OPTION, 0 ) );
+		return (bool) apply_filters( 'utmatra_abilities_allow_settings_writes', $option_on );
 	}
 
 	/**

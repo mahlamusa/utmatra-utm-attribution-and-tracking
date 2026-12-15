@@ -95,10 +95,12 @@ class Bootstrap {
 		require_once $base . 'Services/Support/InputValue.php';
 		require_once $base . 'Services/Support/OptionLock.php';
 		require_once $base . 'Services/Support/UtmNormalizer.php';
+		require_once $base . 'Services/Support/OrderKeyStripper.php';
 		require_once $base . 'Services/LinkValidator.php';
 		require_once $base . 'Services/PresetsService.php';
 		require_once $base . 'Services/LinksService.php';
 		require_once $base . 'Rest/Controllers/RequestInput.php';
+		require_once $base . 'Rest/Controllers/RouteArgs.php';
 		require_once $base . 'Rest/Controllers/LinksController.php';
 		require_once $base . 'Rest/Controllers/PresetsController.php';
 		require_once $base . 'Services/SettingsService.php';
@@ -107,6 +109,7 @@ class Bootstrap {
 		require_once $base . 'Services/StatsService.php';
 		require_once $base . 'Rest/Controllers/StatsController.php';
 		require_once $base . 'Services/EventsService.php';
+		require_once $base . 'Services/EventsExportService.php';
 		require_once $base . 'Rest/Controllers/EventsController.php';
 		require_once $base . 'Services/NotificationsService.php';
 		require_once $base . 'Rest/Controllers/NotificationsController.php';
