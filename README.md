@@ -68,7 +68,7 @@ Utmatra registers its features with the [WordPress Abilities API](https://develo
 | `utmatra_manage_links` | Create, update and delete links and presets (implies view) |
 | `utmatra_manage_settings` | Save settings, send the test email and test webhook (implies view) |
 
-Administrators get all three on activation and on later updates. On the first update from 1.0.0, every role that has `manage_options` gets them too, so custom roles keep their access; users given `manage_options` directly rather than through a role are not carried over, and capabilities you remove from a role are not added back. Grant them to other roles with a role editor, or remap them with the `utmatra_capability_map` filter. Uninstall removes them from every role.
+Administrators get all three on activation and on later updates. On the first update from 1.0.0, every role that has `manage_options` gets them too, so custom roles keep their access; users given `manage_options` directly rather than through a role are not carried over, and capabilities you remove from a role other than Administrator are not added back. Grant them to other roles with a role editor, or remap them with the `utmatra_capability_map` filter. Uninstall removes them from every role.
 
 **MCP.** Only the read abilities carry `meta.mcp.public = true`, so the MCP Adapter's default server lists those and not the write abilities.
 
