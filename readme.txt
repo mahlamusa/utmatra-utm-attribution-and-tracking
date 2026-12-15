@@ -257,7 +257,7 @@ Bundled libraries (the two JavaScript files ship minified as published by their 
 
 All filters shipped by the plugin:
 
-* **`utmatra_track_logged_in_users`** *(bool, default `false`)* — return `true` to record clicks from logged-in administrators (excluded by default to keep test traffic out of your stats; administrators are still redirected).
+* **`utmatra_track_logged_in_users`** *(bool, default `false`)* — return `true` to record clicks and visits from logged-in administrators, including the tagged visit the browser reports when they open a tracked link or a tagged URL (excluded by default to keep test traffic out of your stats; administrators are still redirected).
     `add_filter( 'utmatra_track_logged_in_users', '__return_true' );`
 * **`utmatra_is_bot`** *(bool, receives the user agent string)* — override the bot verdict for a user agent. Bots are redirected but never recorded.
 * **`utmatra_client_ip`** *(string)* — the client IP used for hashing, deduplication, and rate limiting. Defaults to `REMOTE_ADDR`; see the reverse proxy FAQ above.

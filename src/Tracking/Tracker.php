@@ -562,7 +562,7 @@ class Tracker {
 	}
 
 	/**
-	 * Determine whether the current user's clicks should be recorded.
+	 * Determine whether the current user's clicks and visits should be recorded.
 	 *
 	 * By default logged-in administrators are not recorded, to keep test
 	 * traffic out of the stats; they still receive the redirect.
@@ -574,7 +574,7 @@ class Tracker {
 	public static function should_record_user(): bool {
 		if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 			/**
-			 * Whether to track clicks from logged-in administrators.
+			 * Whether to record clicks and visits from logged-in administrators.
 			 *
 			 * @var bool $track_admins
 			 */
