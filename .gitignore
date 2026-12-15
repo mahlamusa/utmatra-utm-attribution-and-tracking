@@ -8,3 +8,4 @@ specs/
 .design-sync/ds-bundle/
 .zcodeignore
 /vendor
+/tests/snapshot/
