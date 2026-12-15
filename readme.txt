@@ -259,7 +259,7 @@ Bundled libraries (the two JavaScript files ship minified as published by their 
 
 All filters shipped by the plugin:
 
-* **`utmatra_track_logged_in_users`** *(bool, default `false`)* — return `true` to record clicks from logged-in administrators (excluded by default to keep test traffic out of your stats; administrators are still redirected).
+* **`utmatra_track_logged_in_users`** *(bool, default `false`)* — return `true` to record clicks and visits from logged-in administrators, including the tagged visit the browser reports when they open a tracked link or a tagged URL (excluded by default to keep test traffic out of your stats; administrators are still redirected).
     `add_filter( 'utmatra_track_logged_in_users', '__return_true' );`
 * **`utmatra_is_bot`** *(bool, receives the user agent string)* — override the bot verdict for a user agent. Bots are redirected but never recorded.
 * **`utmatra_client_ip`** *(string)* — the client IP used for hashing, deduplication, and rate limiting. Defaults to `REMOTE_ADDR`; see the reverse proxy FAQ above.
@@ -335,7 +335,7 @@ Logged-in users with that capability can also call the routes from the dashboard
 * Changed: the AI agent settings opt-in error and the settings, test email and test webhook ability descriptions name a user who can manage Utmatra settings instead of an administrator. The untrusted-data note on read abilities also lists the click ids and the custom and meta values, the `get-settings` description says it returns site configuration only, never visitor data, and the date range descriptions explain how `since`, `until` and `period` resolve.
 * Changed: the `list-events` ability accepts only the known channel slugs for `channel`, so an unknown value is rejected as invalid input instead of returning no events.
 * Changed: the `list-journeys` ability returns 10 journeys per page by default instead of 50; `per_page` still accepts up to 100. The REST route default stays 50.
-* Changed: a logged-in administrator who opens a tracked link (short link, shortcode link or QR code) is redirected to the destination instead of seeing the home page. The click is still not recorded unless the `utmatra_track_logged_in_users` filter returns true.
+* Changed: a logged-in administrator who opens a tracked link (short link, shortcode link or QR code) is redirected to the destination instead of seeing the home page. Neither the click nor the tagged visit (to the destination or to any other tagged URL they open, which 1.0.0 recorded) is recorded for the administrator unless the `utmatra_track_logged_in_users` filter returns true.
 * Changed: the dashboard shows only the controls a user can save. Users who can only view reports no longer get the add, edit, duplicate and delete link controls or presets, and see the settings read-only with a notice and no save button; users who can manage links keep the link and preset controls while the settings stay read-only.
 * Changed: the "Allow AI agents to change settings" switch shows the effective state after the `utmatra_abilities_allow_settings_writes` filter. When the filter forces it, the switch is disabled with an explanation, and saving the settings leaves the stored option unchanged.
 * Changed: tested up to WordPress 7.2.

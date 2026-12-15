@@ -13,7 +13,7 @@
  * the row, so conversions can be shown with the touches that preceded them.
  *
  * Filter `utmatra_track_logged_in_users` (bool, default false) controls whether
- * administrator clicks are recorded. Administrators are still redirected.
+ * administrator clicks and visits are recorded. Administrators are still redirected.
  *
  * @since 1.0.0
  * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click.
@@ -562,7 +562,7 @@ class Tracker {
 	}
 
 	/**
-	 * Determine whether the current user's clicks should be recorded.
+	 * Determine whether the current user's clicks and visits should be recorded.
 	 *
 	 * By default logged-in administrators are not recorded, to keep test
 	 * traffic out of the stats; they still receive the redirect.
@@ -574,7 +574,7 @@ class Tracker {
 	public static function should_record_user(): bool {
 		if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
 			/**
-			 * Whether to track clicks from logged-in administrators.
+			 * Whether to record clicks and visits from logged-in administrators.
 			 *
 			 * @var bool $track_admins
 			 */

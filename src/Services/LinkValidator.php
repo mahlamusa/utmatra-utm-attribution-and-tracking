@@ -24,7 +24,6 @@ defined( 'ABSPATH' ) || exit;
  * 400 Result. Used by LinksService; moved from RestController.
  *
  * @since 1.1.0
- * @since 1.1.0 Rejects the slug 0, which the redirect can never resolve.
  */
 class LinkValidator {
 
@@ -59,8 +58,7 @@ class LinkValidator {
 	 * @since 1.0.0 Caps the slug at 64 characters, the click column width,
 	 *              suffixing a derived slug that collides with a different
 	 *              label after the cut.
-	 * @since 1.1.0 Moved from RestController::create_link().
-	 * @since 1.1.0 Rejects the slug 0.
+	 * @since 1.1.0 Moved from RestController::create_link(); rejects the slug 0.
 	 *
 	 * @param array<string, mixed> $input Link input with `id` and `label`.
 	 *

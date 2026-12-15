@@ -3,9 +3,7 @@
  * Plugin singleton — wires all hooks together.
  *
  * @since 1.0.0
- * @since 1.1.0 Wires the abilities registrar.
- * @since 1.1.0 Grants the custom capabilities on activation and upgrade.
- * @since 1.1.0 Registers the public lead action and lets Utmatra users into wp-admin on WooCommerce sites.
+ * @since 1.1.0 Wires the abilities registrar, grants the custom capabilities on activation and upgrade, registers the public lead action and lets Utmatra users into wp-admin on WooCommerce sites.
  *
  * @package Utmatra
  */
@@ -213,18 +211,17 @@ class Plugin {
 	 * setting is on and the viewer is not a logged-in administrator (unless
 	 * `utmatra_track_logged_in_users` allows it), mirroring the passive PHP
 	 * path's exclusion; `hosts` carries the three filtered referrer host
-	 * lists the beacon classifies the landing with.
+	 * lists the beacon classifies the landing with. The config itself is
+	 * built by beacon_config().
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 The administrator check reuses Tracker::should_record_user().
+	 * @since 1.1.0 The administrator check reuses Tracker::should_record_user(); the config is built by beacon_config(), which adds `skipRecord`.
 	 * @return void
 	 */
 	public static function enqueue_beacon(): void {
 		// Version off the file's own mtime so edits always bust browser caches.
 		$js_path     = UTMATRA_PATH . 'assets/js/beacon.js';
 		$consent_api = function_exists( 'wp_has_consent' );
-
-		$visit_enabled = 1 === (int) get_option( 'utmatra_track_visits', 1 ) && Tracker::should_record_user();
 
 		wp_enqueue_script(
 			'utmatra-beacon',
@@ -237,27 +234,47 @@ class Plugin {
 			)
 		);
 
-		// wp_localize_script() casts scalars to strings: true → '1' and
-		// false → '' — both read correctly as truthy/falsy in the beacon.
-		wp_localize_script(
-			'utmatra-beacon',
-			'utmatraBeacon',
-			array(
-				'endpoint'        => rest_url( 'utmatra/v1/collect' ),
-				'params'          => Tracker::param_whitelist(),
-				'cookieDays'      => Attribution::cookie_days(),
-				'cookieEnabled'   => Attribution::enabled(),
-				'consentApi'      => $consent_api,
-				'consentCategory' => Attribution::consent_category(),
-				'gateEvents'      => Attribution::gate_events(),
-				'secure'          => is_ssl(),
-				'visitEnabled'    => $visit_enabled,
-				'hosts'           => array(
-					'ai'     => array_values( TrafficSource::ai_assistant_hosts() ),
-					'search' => array_values( TrafficSource::search_engine_hosts() ),
-					'social' => array_values( TrafficSource::social_network_hosts() ),
-				),
-			)
+		wp_localize_script( 'utmatra-beacon', 'utmatraBeacon', self::beacon_config( $consent_api ) );
+	}
+
+	/**
+	 * The `utmatraBeacon` config localized for the front-end beacon.
+	 *
+	 * Scalars are cast to strings by wp_localize_script(): true → '1' and
+	 * false → '' — both read correctly as truthy/falsy in the beacon.
+	 *
+	 * `skipRecord` is set for a viewer Tracker::should_record_user() excludes
+	 * (by default a logged-in administrator): the beacon then sends nothing
+	 * to the collect endpoint, so opening a tagged URL, including the
+	 * destination of a tracked link, records no event, while the
+	 * attribution cookie is still written. It is an opt-out flag so a page
+	 * cached before the key existed keeps recording.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param bool $consent_api Whether the WP Consent API is active.
+	 *
+	 * @return array<string, mixed> The beacon config.
+	 */
+	public static function beacon_config( bool $consent_api ): array {
+		$record_user = Tracker::should_record_user();
+
+		return array(
+			'endpoint'        => rest_url( 'utmatra/v1/collect' ),
+			'params'          => Tracker::param_whitelist(),
+			'cookieDays'      => Attribution::cookie_days(),
+			'cookieEnabled'   => Attribution::enabled(),
+			'consentApi'      => $consent_api,
+			'consentCategory' => Attribution::consent_category(),
+			'gateEvents'      => Attribution::gate_events(),
+			'secure'          => is_ssl(),
+			'visitEnabled'    => 1 === (int) get_option( 'utmatra_track_visits', 1 ) && $record_user,
+			'skipRecord'      => ! $record_user,
+			'hosts'           => array(
+				'ai'     => array_values( TrafficSource::ai_assistant_hosts() ),
+				'search' => array_values( TrafficSource::search_engine_hosts() ),
+				'social' => array_values( TrafficSource::social_network_hosts() ),
+			),
 		);
 	}
 

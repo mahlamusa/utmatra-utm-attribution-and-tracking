@@ -80,8 +80,7 @@ class LinksService {
 	 * the destination is not a valid http(s) URL.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::create_link(); takes an input array and returns a Result.
-	 * @since 1.1.0 Runs under the links option lock, so parallel creates cannot lose a link or reuse a slug.
+	 * @since 1.1.0 Moved from RestController::create_link(); takes an input array, returns a Result and runs under the links option lock, so parallel creates cannot lose a link or reuse a slug.
 	 *
 	 * @param array<string, mixed> $input Keys `id`, `label`, `destination`, the six UTM fields and `custom`.
 	 *
@@ -131,8 +130,7 @@ class LinksService {
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Keeps stored values for custom parameters no longer configured.
-	 * @since 1.1.0 Moved from RestController::update_link(); takes the id and an input array and returns a Result.
-	 * @since 1.1.0 Saves under the links option lock; the click count is read after the lock is released.
+	 * @since 1.1.0 Moved from RestController::update_link(); takes the id and an input array, returns a Result and saves under the links option lock (the click count is read after the lock is released).
 	 *
 	 * @param string               $id    Link slug.
 	 * @param array<string, mixed> $input Keys `label`, `destination`, the six UTM fields and `custom`.
@@ -192,8 +190,7 @@ class LinksService {
 	 * link definition is removed.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::delete_link(); takes the id and returns a Result.
-	 * @since 1.1.0 Runs under the links option lock.
+	 * @since 1.1.0 Moved from RestController::delete_link(); takes the id, returns a Result and runs under the links option lock.
 	 *
 	 * @param string $id Link slug.
 	 *

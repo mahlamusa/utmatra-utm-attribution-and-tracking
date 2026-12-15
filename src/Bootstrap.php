@@ -7,14 +7,7 @@
  * from the main plugin file; without it, recurring jobs fall back to WP-Cron.
  *
  * @since 1.0.0
- * @since 1.1.0 Loads the capabilities, service support and abilities classes.
- * @since 1.1.0 Loads the stats service and controller.
- * @since 1.1.0 Loads the events service, controller and schema.
- * @since 1.1.0 Loads the links and presets services, controllers and ability helpers.
- * @since 1.1.0 Loads the notifications service and controller.
- * @since 1.1.0 Loads the diagnostics service and controller.
- * @since 1.1.0 Loads the journeys service and controller.
- * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
+ * @since 1.1.0 Loads the capabilities, abilities, service layer and REST controllers, the public lead action and the WooCommerce admin access class.
  *
  * @package Utmatra
  */
@@ -27,14 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * Bootstrap — loads all plugin classes in dependency order.
  *
  * @since 1.0.0
- * @since 1.1.0 Loads the capabilities, service support and abilities classes.
- * @since 1.1.0 Loads the stats service and controller.
- * @since 1.1.0 Loads the events service, controller and schema.
- * @since 1.1.0 Loads the links and presets services, controllers and ability helpers.
- * @since 1.1.0 Loads the notifications service and controller.
- * @since 1.1.0 Loads the diagnostics service and controller.
- * @since 1.1.0 Loads the journeys service and controller.
- * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
+ * @since 1.1.0 Loads the capabilities, abilities, service layer and REST controllers, the public lead action and the WooCommerce admin access class.
  */
 class Bootstrap {
 
@@ -45,14 +31,8 @@ class Bootstrap {
 	 * AbilitiesRegistrar loads them when the Abilities API initialises.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Loads the capabilities, service support and abilities classes.
-	 * @since 1.1.0 Loads the stats service and controller.
-	 * @since 1.1.0 Loads the events service, controller and schema.
-	 * @since 1.1.0 Loads the links and presets services, controllers and ability helpers.
-	 * @since 1.1.0 Loads the notifications service and controller.
-	 * @since 1.1.0 Loads the diagnostics service and controller.
-	 * @since 1.1.0 Loads the journeys service and controller.
-	 * @since 1.1.0 Loads the public lead action and the WooCommerce admin access class.
+	 * @since 1.1.0 Loads the capabilities, abilities, service layer and REST controllers, the public lead action and the WooCommerce admin access class.
+	 *
 	 * @return void
 	 */
 	public static function load(): void {

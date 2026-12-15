@@ -15,7 +15,9 @@
  * utmatraBeacon.hosts; later untagged page views send nothing. The whitelist
  * comes from utmatraBeacon.params (Tracker::param_whitelist(): built-ins plus
  * custom parameters); the literal list below is only a fallback for cached
- * HTML without config.
+ * HTML without config. When utmatraBeacon.skipRecord is set (a viewer the
+ * site does not record, by default a logged-in administrator) nothing is
+ * POSTed at all, tagged or not; the attribution cookie is still written.
  *
  * The beacon is also the primary writer of the first-party attribution
  * cookie (first/last touch, see Attribution.php) — the cookie is written
@@ -486,12 +488,18 @@
 	 * The per-tab dedup marker (session-scoped `utmatra_sent`) lives here so a
 	 * reload of a tagged URL still reaches recordTouch() while the collect
 	 * is sent only once; the marker is set at the moment a collect goes out.
+	 * Every collect and visit request goes through here, so `skipRecord`
+	 * (a viewer the site does not record) is checked once, before the marker.
 	 *
 	 * @param {string[]} fields Encoded key=value pairs.
 	 * @param {string}   search The query string the collect describes.
 	 */
 	function sendCollect( fields, search ) {
 		var body, sent;
+
+		if ( config.skipRecord ) {
+			return;
+		}
 
 		// Fire once per page load — skip soft reloads and bfcache restores.
 		try {
