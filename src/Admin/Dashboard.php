@@ -3,9 +3,7 @@
  * Dashboard — registers the admin menu page and enqueues assets.
  *
  * @since 1.0.0
- * @since 1.1.0 Menu and page check the view reports capability.
- * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
- * @since 1.1.0 Sends webhook data only to users who can manage settings.
+ * @since 1.1.0 Menu and page check the view reports capability; sends the effective AI agent settings opt-in, whether the user can manage links, and webhook data only to users who can manage settings.
  *
  * @package Utmatra\Admin
  */
@@ -26,9 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * Dashboard
  *
  * @since 1.0.0
- * @since 1.1.0 Menu and page check the view reports capability.
- * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
- * @since 1.1.0 Sends webhook data only to users who can manage settings.
+ * @since 1.1.0 Menu and page check the view reports capability; sends the effective AI agent settings opt-in, whether the user can manage links, and webhook data only to users who can manage settings.
  */
 class Dashboard {
 
@@ -83,9 +79,7 @@ class Dashboard {
 	 * Enqueue Chart.js and dashboard assets on this page only.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Sends the webhook URL and secret only to users who can manage settings.
-	 * @since 1.1.0 Sends the effective AI agent settings opt-in and whether the user can manage links.
-	 * @since 1.1.0 Sends the last webhook delivery only to users who can manage settings.
+	 * @since 1.1.0 Sends the webhook URL, secret and last delivery only to users who can manage settings, the effective AI agent settings opt-in, and whether the user can manage links.
 	 *
 	 * @param string $hook Current admin page hook suffix.
 	 * @return void
