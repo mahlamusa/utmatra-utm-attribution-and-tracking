@@ -78,7 +78,7 @@ class ListJourneys implements AbilityDefinition {
 					'per_page' => array(
 						'type'        => 'integer',
 						'minimum'     => 1,
-						'maximum'     => 100,
+						'maximum'     => JourneysService::MAX_PER_PAGE,
 						'description' => __( 'Journeys per page, 1 to 100. Each journey can carry up to 100 touches, so keep this small.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => self::DEFAULT_PER_PAGE,
 					),

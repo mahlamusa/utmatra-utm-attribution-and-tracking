@@ -81,7 +81,7 @@ class ListEvents implements AbilityDefinition {
 					'per_page'   => array(
 						'type'        => 'integer',
 						'minimum'     => 1,
-						'maximum'     => 200,
+						'maximum'     => EventsService::MAX_PER_PAGE,
 						'description' => __( 'Events per page, 1 to 200.', 'utmatra-utm-attribution-and-tracking' ),
 						'default'     => 50,
 					),
