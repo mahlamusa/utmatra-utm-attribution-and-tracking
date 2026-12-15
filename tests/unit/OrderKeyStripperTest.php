@@ -26,13 +26,53 @@ return array(
 	},
 
 	'keeps the fragment and the other pairs exactly as stored' => static function () {
-		utmatra_assert_same( 'https://example.test/?q=a+b&c%20d=1#a?b&key=wc_order_x', OrderKeyStripper::strip( 'https://example.test/?q=a+b&key=wc_order_abc&c%20d=1#a?b&key=wc_order_x' ) );
+		utmatra_assert_same( 'https://example.test/?q=a+b&c%20d=1#a?b', OrderKeyStripper::strip( 'https://example.test/?q=a+b&key=wc_order_abc&c%20d=1#a?b&key=wc_order_x' ) );
 		utmatra_assert_same( 'https://example.test/path/#top', OrderKeyStripper::strip( 'https://example.test/path/?key=wc_order_abc#top', true ) );
 	},
 
 	'returns a url without a query unchanged' => static function () {
-		foreach ( array( '', 'https://example.test/', 'https://example.test/#key=wc_order_abc', 'not a url' ) as $url ) {
+		foreach ( array( '', 'https://example.test/', 'not a url' ) as $url ) {
 			utmatra_assert_same( $url, OrderKeyStripper::strip( $url, true ) );
 		}
+	},
+
+	'returns a url without an order key unchanged' => static function () {
+		$urls = array(
+			'https://example.test/?',
+			'https://example.test/?&&',
+			'https://example.test/?q=a+b&c%20d=1&e=&f#top',
+			'https://example.test/#a?b&c=1',
+			'https://example.test/?a=1#k=v&key=abc',
+			'https://example.test/?next=https%253A%252F%252Fexample.test%252F%253Fkey%253Dabc',
+			'https://example.test/?q=100%25+off#%2F%3Fa%3D1',
+			'https://example.test/#',
+		);
+		foreach ( $urls as $url ) {
+			utmatra_assert_same( $url, OrderKeyStripper::strip( $url ) );
+		}
+	},
+
+	'removes an order key from the fragment' => static function () {
+		utmatra_assert_same( 'https://example.test/', OrderKeyStripper::strip( 'https://example.test/#key=wc_order_abc' ) );
+		utmatra_assert_same( 'https://example.test/#a=1', OrderKeyStripper::strip( 'https://example.test/#a=1&key=wc_order_abc' ) );
+		utmatra_assert_same( 'https://example.test/?a=1#/order?b=2', OrderKeyStripper::strip( 'https://example.test/?a=1#/order?key=wc_order_abc&b=2' ) );
+		utmatra_assert_same( 'https://example.test/#/order', OrderKeyStripper::strip( 'https://example.test/#/order?key=wc_order_abc' ) );
+		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?a=1#wc_order_abc' ) );
+		utmatra_assert_same( 'https://example.test/', OrderKeyStripper::strip( 'https://example.test/#/wc_order_abc?a=1' ) );
+		utmatra_assert_same( 'https://example.test/', OrderKeyStripper::strip( 'https://example.test/#key%3Dwc%255Forder_abc' ) );
+	},
+
+	'removes a double encoded order key' => static function () {
+		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?next=https%253A%252F%252Fexample.test%252F%253Fx%253D1%2526key%253Dwc_order_abc&a=1' ) );
+		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?next=%252F%253Fkey%253Dwc%255Forder%255Fabc&a=1' ) );
+		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?next=%25252Fwc%25255Forder_abc&a=1' ) );
+	},
+
+	'detects an order key at any encoding depth' => static function () {
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'WC_ORDER_abc' ) );
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc%5Forder%5Fabc' ) );
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc%255Forder%255Fabc' ) );
+		utmatra_assert_false( OrderKeyStripper::contains_order_key( 'wc-order-abc' ) );
+		utmatra_assert_false( OrderKeyStripper::contains_order_key( '100%25 off' ) );
 	},
 );

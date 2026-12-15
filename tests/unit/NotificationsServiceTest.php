@@ -1,0 +1,82 @@
+<?php
+/**
+ * Unit tests for the test send rate limit in NotificationsService and its adapters.
+ *
+ * @since 1.1.0
+ *
+ * @package Utmatra\Tests
+ */
+
+use Utmatra\Abilities\Definitions\SendTestEmail;
+use Utmatra\Abilities\Definitions\SendTestWebhook;
+use Utmatra\Reports\WeeklyEmail;
+use Utmatra\Rest\Controllers\NotificationsController;
+use Utmatra\Services\NotificationsService;
+
+// The real weekly email needs WordPress the unit bootstrap does not stub.
+if ( ! class_exists( WeeklyEmail::class ) ) {
+	require_once __DIR__ . '/fixtures/WeeklyEmailStub.php';
+}
+require_once dirname( __DIR__, 2 ) . '/src/Abilities/Definitions/SendTestEmail.php';
+require_once dirname( __DIR__, 2 ) . '/src/Abilities/Definitions/SendTestWebhook.php';
+
+return array(
+	'a second test email inside the window is a 429'           => static function () {
+		utmatra_assert_same( array( 'sent' => true ), NotificationsService::send_test_email()->data() );
+
+		$result = NotificationsService::send_test_email();
+		utmatra_assert_true( $result->is_error() );
+		utmatra_assert_same( 429, $result->status() );
+		utmatra_assert_same( 'utmatra_test_send_throttled', $result->code() );
+		utmatra_assert_true( 1 === preg_match( '/^A test was sent a moment ago\. Try again in (29|30) seconds\.$/', $result->message() ) );
+		utmatra_assert_same( array( true ), $GLOBALS['utmatra_test']['emails'] );
+	},
+
+	'a second test webhook inside the window is a 429'         => static function () {
+		utmatra_assert_true( NotificationsService::send_test_webhook()->is_ok() );
+		utmatra_assert_same( 429, NotificationsService::send_test_webhook( 'zapier', true )->status() );
+	},
+
+	'the window is per test and per user'                      => static function () {
+		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
+		utmatra_assert_true( NotificationsService::send_test_webhook()->is_ok() );
+
+		$GLOBALS['utmatra_test']['user_id'] = 8;
+		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
+		utmatra_assert_true( NotificationsService::send_test_webhook()->is_ok() );
+	},
+
+	'a send is allowed again once the window has passed'       => static function () {
+		$GLOBALS['utmatra_test']['transients']['utmatra_test_send_email_7'] = time() - NotificationsService::TEST_SEND_INTERVAL;
+		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
+
+		$GLOBALS['utmatra_test']['transients']['utmatra_test_send_email_7'] = time() - NotificationsService::TEST_SEND_INTERVAL + 5;
+		$result = NotificationsService::send_test_email();
+		utmatra_assert_same( 429, $result->status() );
+		utmatra_assert_true( 1 === preg_match( '/Try again in [45] seconds\.$/', $result->message() ) );
+	},
+
+	'the rest routes answer a throttled send with a 429'       => static function () {
+		utmatra_assert_same( 200, NotificationsController::send_test_email()->get_status() );
+		$response = NotificationsController::send_test_email();
+		utmatra_assert_same( 429, $response->get_status() );
+		utmatra_assert_same( array( 'message' ), array_keys( $response->get_data() ) );
+		utmatra_assert_true( 0 === strpos( $response->get_data()['message'], 'A test was sent a moment ago.' ) );
+
+		utmatra_assert_same( 200, NotificationsController::send_test_webhook( new WP_REST_Request() )->get_status() );
+		utmatra_assert_same( 429, NotificationsController::send_test_webhook( new WP_REST_Request() )->get_status() );
+	},
+
+	'the abilities return a 429 error and fire nothing'        => static function () {
+		foreach ( array( SendTestEmail::class, SendTestWebhook::class ) as $class ) {
+			$GLOBALS['utmatra_test']['did_actions'] = array();
+			utmatra_assert_true( is_array( $class::execute( array() ) ) );
+
+			$error = $class::execute( array() );
+			utmatra_assert_instance_of( WP_Error::class, $error );
+			utmatra_assert_same( 'utmatra_test_send_throttled', $error->get_error_code() );
+			utmatra_assert_same( array( 'status' => 429 ), $error->get_error_data() );
+			utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['did_actions']['utmatra_ability_executed'] ) );
+		}
+	},
+);

@@ -51,6 +51,18 @@ class SettingsController {
 	);
 
 	/**
+	 * Settings saved only from the dashboard (see from_dashboard()).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string[]
+	 */
+	private const DASHBOARD_ONLY_KEYS = array(
+		'allow_agent_settings',
+		'webhook_url',
+	);
+
+	/**
 	 * Register POST utmatra/v1/settings.
 	 *
 	 * Called by RestController::register_routes() on `rest_api_init`.
@@ -113,12 +125,14 @@ class SettingsController {
 	 * POST utmatra/v1/settings
 	 *
 	 * Only the settings actually sent are changed (see SettingsService::save()).
-	 * `allow_agent_settings` is saved only from the dashboard, so an agent
-	 * calling the route with the user's credentials (an application
-	 * password, say) cannot opt itself in.
+	 * `allow_agent_settings` and `webhook_url` are saved only from the
+	 * dashboard, so an agent calling the route with the user's credentials
+	 * (an application password, say) cannot opt itself in or send the
+	 * conversion data to a receiver of its choice; without a valid nonce
+	 * they are ignored and the other settings are saved.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController; delegates to SettingsService and accepts `allow_agent_settings`.
+	 * @since 1.1.0 Moved from RestController; delegates to SettingsService, accepts `allow_agent_settings` and saves it and `webhook_url` only with a valid dashboard nonce.
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 *
@@ -126,7 +140,7 @@ class SettingsController {
 	 */
 	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
 		$params = array();
-		$keys   = self::from_dashboard( $request ) ? self::KEYS : array_diff( self::KEYS, array( 'allow_agent_settings' ) );
+		$keys   = self::from_dashboard( $request ) ? self::KEYS : array_diff( self::KEYS, self::DASHBOARD_ONLY_KEYS );
 		// Only sent params: SettingsService::save() keeps a setting whose key is
 		// absent, so RequestInput::pick() (null for absent keys) would reset it.
 		foreach ( $keys as $key ) {

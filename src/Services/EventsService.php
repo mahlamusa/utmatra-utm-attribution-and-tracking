@@ -200,9 +200,10 @@ class EventsService {
 	 * response encodes `{}` and never `[]`. `ip_hash` and `user_agent` are
 	 * never selected (see EVENT_COLUMNS). The WooCommerce order key is
 	 * removed from the destination and referrer (see public_destination()
-	 * and OrderKeyStripper::strip()).
+	 * and OrderKeyStripper::strip()), and a custom parameter value holding
+	 * one is left out (see public_custom()).
 	 *
-	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination and referrer.
+	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination, the referrer and the custom parameter values.
 	 *
 	 * @param array<string, mixed> $row Event row (ARRAY_A).
 	 *
@@ -236,7 +237,7 @@ class EventsService {
 			'order_total'   => ( isset( $row['order_total'] ) && null !== $row['order_total'] && '' !== $row['order_total'] ) ? (float) $row['order_total'] : null,
 			'device'        => (string) ( $row['device'] ?? '' ),
 			'channel'       => (string) ( $row['channel'] ?? '' ),
-			'custom'        => ( $custom instanceof stdClass ) ? $custom : new stdClass(),
+			'custom'        => ( $custom instanceof stdClass ) ? self::public_custom( $custom ) : new stdClass(),
 			'meta'          => ( $meta instanceof stdClass ) ? $meta : new stdClass(),
 			'kind'          => self::event_kind( $row ),
 		);
@@ -259,5 +260,29 @@ class EventsService {
 	 */
 	public static function public_destination( array $row ): string {
 		return OrderKeyStripper::strip( (string) ( $row['destination'] ?? '' ), 'order' === self::event_kind( $row ) );
+	}
+
+	/**
+	 * An event's custom parameter values without the ones holding an order key.
+	 *
+	 * Before `key` and `order` were reserved names, a site could track `key`
+	 * as a custom parameter, and rows captured on an order-received or
+	 * order-pay page then store the WooCommerce order key as its value. Such
+	 * a value is left out; every other value is returned as stored.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param stdClass $custom Decoded `custom` column.
+	 *
+	 * @return stdClass
+	 */
+	private static function public_custom( stdClass $custom ): stdClass {
+		foreach ( get_object_vars( $custom ) as $name => $value ) {
+			if ( is_string( $value ) && OrderKeyStripper::contains_order_key( $value ) ) {
+				unset( $custom->$name );
+			}
+		}
+
+		return $custom;
 	}
 }
