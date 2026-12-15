@@ -214,6 +214,25 @@ return array(
 		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][0], "AND link_id != 'visit'" ) );
 	},
 
+	'export empties a custom value holding an order key' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_custom_params'] = array( 'promo' );
+		$GLOBALS['utmatra_test']['db_rows']                          = array(
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":"wc_order_abc"}',
+			),
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":"SAVE10"}',
+			),
+		);
+
+		$rows = EventsService::export( array(), EventsService::REST_EXPORT_LIMIT );
+
+		utmatra_assert_same( '', $rows[0]['promo'] );
+		utmatra_assert_same( 'SAVE10', $rows[1]['promo'] );
+	},
+
 	'export keeps a non woocommerce key on non order rows' => static function () {
 		$GLOBALS['utmatra_test']['db_rows'] = array(
 			array(

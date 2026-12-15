@@ -24,6 +24,19 @@ defined( 'ABSPATH' ) || exit;
 class OrderKeyStripper {
 
 	/**
+	 * URL decoding passes contains_order_key() runs before it stops.
+	 *
+	 * Each pass removes one layer of encoding, so an unbounded loop costs
+	 * time quadratic in the length of a deeply nested `%2525...` value,
+	 * which a visitor can plant in an event row or a lead.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var int
+	 */
+	private const MAX_DECODE_PASSES = 8;
+
+	/**
 	 * A URL without its WooCommerce order key.
 	 *
 	 * Visit, incoming and lead rows store the landing or form page and every
@@ -31,7 +44,7 @@ class OrderKeyStripper {
 	 * download link carries its order key into them (as `key`, or as `order`
 	 * on download links, or inside an encoded URL such as `redirect_to`).
 	 * Every query argument holding an order key (see contains_order_key(),
-	 * so any case and any depth of URL encoding; duplicates and array forms
+	 * so any case and URL encoded up to MAX_DECODE_PASSES times; duplicates and array forms
 	 * included; a bracketed name drops the whole argument, and nameless
 	 * pairs go together) is removed, plus `key` whatever it holds when
 	 * `$any_key` is set. Names are compared as PHP parses them (decoded,
@@ -78,6 +91,9 @@ class OrderKeyStripper {
 	 *
 	 * The text is URL-decoded until it no longer changes, so a key inside a
 	 * URL encoded once, twice or more (`%253D`, `wc%255Forder_`) is found too.
+	 * A text still changing after MAX_DECODE_PASSES passes is treated as
+	 * holding a key, so a deeper nest can neither hide one nor make the
+	 * check slow.
 	 *
 	 * @since 1.1.0
 	 *
@@ -86,13 +102,18 @@ class OrderKeyStripper {
 	 * @return bool
 	 */
 	public static function contains_order_key( string $text ): bool {
-		$decoded = urldecode( $text );
-		while ( $decoded !== $text ) {
-			$text    = $decoded;
+		for ( $pass = 0; $pass < self::MAX_DECODE_PASSES; $pass++ ) {
+			if ( false !== stripos( $text, 'wc_order_' ) ) {
+				return true;
+			}
 			$decoded = urldecode( $text );
+			if ( $decoded === $text ) {
+				return false;
+			}
+			$text = $decoded;
 		}
 
-		return false !== stripos( $text, 'wc_order_' );
+		return true;
 	}
 
 	/**

@@ -75,4 +75,11 @@ return array(
 		utmatra_assert_false( OrderKeyStripper::contains_order_key( 'wc-order-abc' ) );
 		utmatra_assert_false( OrderKeyStripper::contains_order_key( '100%25 off' ) );
 	},
+	'treats a nest deeper than the pass limit as holding a key, quickly' => static function () {
+		$started = microtime( true );
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( '%' . str_repeat( '25', 100000 ) . '41' ) );
+		utmatra_assert_true( microtime( true ) - $started < 0.5 );
+		utmatra_assert_false( OrderKeyStripper::contains_order_key( '%' . str_repeat( '25', 5 ) . '41' ) );
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc%' . str_repeat( '25', 5 ) . '5Forder_abc' ) );
+	},
 );
