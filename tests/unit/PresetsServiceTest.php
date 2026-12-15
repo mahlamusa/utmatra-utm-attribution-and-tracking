@@ -52,7 +52,7 @@ return array(
 		utmatra_assert_true( PresetsService::delete( $id )->is_ok() );
 	},
 
-	'saving does not remove a legacy preset with another name' => static function () {
+	'saving keeps a legacy preset with another name under its new id' => static function () {
 		$legacy                             = sanitize_title( '日' );
 		$GLOBALS['utmatra_test']['options'] = array(
 			'utmatra_presets' => array( $legacy => array( 'name' => '日' ) ),
@@ -60,7 +60,7 @@ return array(
 
 		$id = PresetsService::create( array( 'name' => '本' ) )->data()['id'];
 
-		utmatra_assert_same( array( $legacy, $id ), array_keys( get_option( 'utmatra_presets' ) ) );
+		utmatra_assert_same( array( '--e6--97--a5', $id ), array_keys( get_option( 'utmatra_presets' ) ) );
 	},
 
 	're-saving replaces the legacy percent-encoded entry' => static function () {
@@ -75,6 +75,75 @@ return array(
 		$id = PresetsService::create( array( 'name' => '日本 Campaign' ) )->data()['id'];
 
 		utmatra_assert_true( $legacy !== $id );
-		utmatra_assert_same( array( 'spring-promo', $id ), array_keys( get_option( 'utmatra_presets' ) ) );
+		utmatra_assert_same( array( $id, 'spring-promo' ), array_keys( get_option( 'utmatra_presets' ) ) );
+	},
+
+	'hex-literal name and the non-ASCII name it spells keep separate ids' => static function () {
+		$GLOBALS['utmatra_test']['options'] = array();
+
+		$hex = str_replace( '%', '', sanitize_title( '日本' ) );
+		$cjk = PresetsService::create(
+			array(
+				'name'       => '日本',
+				'utm_source' => 'cjk',
+			)
+		)->data()['id'];
+		$lit = PresetsService::create(
+			array(
+				'name'       => $hex,
+				'utm_source' => 'hex',
+			)
+		)->data()['id'];
+
+		utmatra_assert_true( $cjk !== $lit );
+		utmatra_assert_same( 2, count( PresetsService::all() ) );
+
+		utmatra_assert_true( PresetsService::delete( $lit )->is_ok() );
+		$left = PresetsService::all();
+		utmatra_assert_same( array( $cjk ), array_column( $left, 'id' ) );
+		utmatra_assert_same( 'cjk', $left[0]['utm_source'] );
+
+		utmatra_assert_true( PresetsService::delete( $cjk )->is_ok() );
+		utmatra_assert_same( array(), PresetsService::all() );
+	},
+
+	'saving a hex-literal name over a legacy encoded id keeps the non-ASCII preset' => static function () {
+		$hex                                = str_replace( '%', '', sanitize_title( '日本' ) );
+		$GLOBALS['utmatra_test']['options'] = array(
+			'utmatra_presets' => array( $hex => array( 'name' => '日本' ) ),
+		);
+
+		PresetsService::create( array( 'name' => $hex ) );
+
+		utmatra_assert_same( array( '日本', $hex ), array_column( PresetsService::all(), 'name' ) );
+	},
+
+	'non-ASCII ids never match an ASCII slug'               => static function () {
+		$GLOBALS['utmatra_test']['options'] = array();
+
+		$id = PresetsService::create( array( 'name' => 'a日' ) )->data()['id'];
+
+		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+$/', $id ) );
+		utmatra_assert_true( false !== strpos( $id, '--' ) );
+		utmatra_assert_true( false === strpos( sanitize_title( 'a -- e6 -- 97' ), '--' ) );
+	},
+
+	'legacy 1.0.0 and 1.1.0 ids list and delete under the new id' => static function () {
+		$GLOBALS['utmatra_test']['options'] = array(
+			'utmatra_presets' => array(
+				sanitize_title( '日本' )                          => array( 'name' => '日本' ),
+				str_replace( '%', '', sanitize_title( '한국' ) ) => array( 'name' => '한국' ),
+				'spring-promo'                                    => array( 'name' => 'Spring Promo' ),
+			),
+		);
+
+		$ids = array_column( PresetsService::all(), 'id' );
+
+		utmatra_assert_same( 'spring-promo', $ids[2] );
+		foreach ( $ids as $id ) {
+			utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+$/', $id ) );
+			utmatra_assert_true( PresetsService::delete( $id )->is_ok() );
+		}
+		utmatra_assert_same( array(), get_option( 'utmatra_presets' ) );
 	},
 );
