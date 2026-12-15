@@ -50,13 +50,13 @@ class PresetsService {
 	 * Return the saved UTM presets for the add-link form's preset dropdown.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::presets().
+	 * @since 1.1.0 Moved from RestController::presets(); lists each preset under the id derived from its name.
 	 *
 	 * @return array<int, array<string, string>>
 	 */
 	public static function all(): array {
 		$out = array();
-		foreach ( (array) get_option( self::OPTION, array() ) as $id => $preset ) {
+		foreach ( self::stored() as $id => $preset ) {
 			if ( ! is_array( $preset ) ) {
 				continue;
 			}
@@ -79,13 +79,11 @@ class PresetsService {
 	 * explicit, low-stakes admin action, not data with history worth
 	 * preserving.
 	 *
-	 * A preset stored under an older id whose name maps to the same id is
-	 * replaced on save.
+	 * A preset stored under an older id format is moved to the id derived
+	 * from its name, so re-saving the same name replaces it.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result.
-	 * @since 1.1.0 Restricts the id to `[a-z0-9_-]` and replaces a preset stored under an older id whose name maps to the same id.
-	 * @since 1.1.0 Runs under the presets option lock.
+	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result, runs under the presets option lock, restricts the id to `[a-z0-9_-]`, encodes non-ASCII names so they never share an id with an ASCII name, and moves presets stored under older ids to their name's id.
 	 *
 	 * @param array<string, mixed> $input Keys `name`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`.
 	 *
@@ -111,12 +109,7 @@ class PresetsService {
 		return OptionLock::run(
 			self::OPTION,
 			static function () use ( $id, $preset ): Result {
-				$presets = (array) get_option( self::OPTION, array() );
-				foreach ( $presets as $key => $stored ) {
-					if ( (string) $key !== $id && is_array( $stored ) && self::id_for( (string) ( $stored['name'] ?? '' ) ) === $id ) {
-						unset( $presets[ $key ] );
-					}
-				}
+				$presets        = self::stored();
 				$presets[ $id ] = $preset;
 				update_option( self::OPTION, $presets );
 
@@ -128,8 +121,11 @@ class PresetsService {
 	/**
 	 * Derive a preset id from its name.
 	 *
-	 * Limited to `[a-z0-9_-]` so the delete route and ability can reach it:
-	 * sanitize_title() alone percent-encodes non-ASCII names.
+	 * Limited to `[a-z0-9_-]` so the delete route and ability can reach it.
+	 * sanitize_title() percent-encodes non-ASCII characters; each `%` becomes
+	 * `--`, which sanitize_title() never leaves in a slug (it collapses dash
+	 * runs), so a non-ASCII name can never get the same id as an ASCII name
+	 * such as the hex string it encodes to.
 	 *
 	 * @since 1.1.0
 	 *
@@ -138,15 +134,36 @@ class PresetsService {
 	 * @return string The preset id, or an empty string when the name has no usable characters.
 	 */
 	private static function id_for( string $name ): string {
-		return sanitize_key( sanitize_title( $name ) );
+		return sanitize_key( str_replace( '%', '--', sanitize_title( $name ) ) );
+	}
+
+	/**
+	 * Read the stored presets keyed by the id derived from each name.
+	 *
+	 * Presets saved by 1.0.0 (percent-encoded ids) or by earlier 1.1.0 builds
+	 * (hex ids) are listed, replaced and deleted under the current id; the
+	 * next write stores them under it. An entry without a usable name keeps
+	 * its stored key.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function stored(): array {
+		$presets = array();
+		foreach ( (array) get_option( self::OPTION, array() ) as $key => $preset ) {
+			$id = is_array( $preset ) ? self::id_for( (string) ( $preset['name'] ?? '' ) ) : '';
+
+			$presets[ '' !== $id ? $id : (string) $key ] = $preset;
+		}
+		return $presets;
 	}
 
 	/**
 	 * Delete a saved UTM preset.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::delete_preset(); takes the id and returns a Result.
-	 * @since 1.1.0 Runs under the presets option lock.
+	 * @since 1.1.0 Moved from RestController::delete_preset(); takes the id and returns a Result, runs under the presets option lock and finds presets saved under older ids by their name's id.
 	 *
 	 * @param string $id Preset id.
 	 *
@@ -156,7 +173,7 @@ class PresetsService {
 		return OptionLock::run(
 			self::OPTION,
 			static function () use ( $id ): Result {
-				$presets = (array) get_option( self::OPTION, array() );
+				$presets = self::stored();
 
 				if ( ! isset( $presets[ $id ] ) ) {
 					return Result::error(

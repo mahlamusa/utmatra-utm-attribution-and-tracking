@@ -48,7 +48,7 @@ class GetSettings implements AbilityDefinition {
 	public function args(): array {
 		return array(
 			'label'               => __( 'Get Utmatra settings', 'utmatra-utm-attribution-and-tracking' ),
-			'description'         => __( 'Returns the Utmatra settings: event retention, weekly email, attribution window, webhook preset and events, consent category, untagged visit tracking, custom parameters and whether AI agents may change settings. The webhook URL is reduced to its host.', 'utmatra-utm-attribution-and-tracking' ),
+			'description'         => __( 'Returns the Utmatra settings: event retention, weekly email, attribution window, webhook preset and events, consent category, untagged visit tracking, custom parameters and whether AI agents may change settings. The webhook URL is reduced to its host. Returns site configuration only, never visitor data.', 'utmatra-utm-attribution-and-tracking' ),
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'additionalProperties' => false,

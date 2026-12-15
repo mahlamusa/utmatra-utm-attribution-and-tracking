@@ -36,6 +36,8 @@ return array(
 		utmatra_assert_false( $schema['additionalProperties'] );
 		utmatra_assert_same( array( 'period', 'campaign', 'since', 'until' ), array_keys( $schema['properties'] ) );
 		utmatra_assert_same( 30, $schema['properties']['period']['default'] );
+		utmatra_assert_same( 1, $schema['properties']['period']['minimum'] );
+		utmatra_assert_same( 365, $schema['properties']['period']['maximum'] );
 		utmatra_assert_same( 1, preg_match( '/' . $schema['properties']['since']['pattern'] . '/', '2025-03-10' ) );
 		utmatra_assert_same( 1, preg_match( '/' . $schema['properties']['until']['pattern'] . '/', '' ) );
 		utmatra_assert_same( 0, preg_match( '/' . $schema['properties']['since']['pattern'] . '/', 'yesterday' ) );
