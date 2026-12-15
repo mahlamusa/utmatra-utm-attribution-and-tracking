@@ -33,6 +33,9 @@ $utmatra_kses = array(
 // they cannot save (the REST routes would answer 403).
 $utmatra_can_manage_links    = Capabilities::can( Capabilities::MANAGE_LINKS );
 $utmatra_can_manage_settings = Capabilities::can( Capabilities::MANAGE_SETTINGS );
+
+// Whether a filter decides the AI agents opt-in, so the switch is disabled.
+$utmatra_agents_forced = OptIn::forced();
 ?>
 <div class="wrap utmatra-wrap" id="utmatra-dashboard">
 
@@ -400,11 +403,15 @@ $utmatra_can_manage_settings = Capabilities::can( Capabilities::MANAGE_SETTINGS 
 				</tbody>
 			</table>
 
-			<?php if ( $utmatra_can_manage_links ) : ?>
-				<p class="utmatra-footnote"><?php esc_html_e( 'Hover over or tab to a row for Edit, Duplicate, QR code, Copy link and Delete. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
-			<?php else : ?>
-				<p class="utmatra-footnote"><?php esc_html_e( 'Hover over or tab to a row for QR code and Copy link. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
-			<?php endif; ?>
+			<p class="utmatra-footnote">
+				<?php
+				if ( $utmatra_can_manage_links ) {
+					esc_html_e( 'Hover over or tab to a row for Edit, Duplicate, QR code, Copy link and Delete. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' );
+				} else {
+					esc_html_e( 'Hover over or tab to a row for QR code and Copy link. Click counts are all time.', 'utmatra-utm-attribution-and-tracking' );
+				}
+				?>
+			</p>
 		</div>
 	</div><!-- /#utmatra-panel-links -->
 
@@ -531,12 +538,12 @@ $utmatra_can_manage_settings = Capabilities::can( Capabilities::MANAGE_SETTINGS 
 						<span class="utmatra-field__label"><?php esc_html_e( 'AI agents', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 						<div class="utmatra-field__control">
 							<label class="utmatra-switch" for="utmatra-allow-agent-settings">
-								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input"<?php disabled( OptIn::forced() ); ?> />
+								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input"<?php disabled( $utmatra_agents_forced ); ?> />
 								<span class="utmatra-switch__track" aria-hidden="true"></span>
 								<span class="utmatra-switch__text"><?php esc_html_e( 'Allow AI agents to change settings', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 							</label>
 							<p class="utmatra-field__hint"><?php esc_html_e( 'Lets AI agents connected through the WordPress Abilities API save these settings and send the test email and test webhook, as a user who can manage settings. Reading reports and managing links are not affected. Agents cannot change the webhook URL or this switch through the Abilities API. Off by default.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
-							<?php if ( OptIn::forced() ) : ?>
+							<?php if ( $utmatra_agents_forced ) : ?>
 								<p class="utmatra-field__hint" id="utmatra-allow-agent-settings-forced">
 									<?php
 									if ( OptIn::allowed() ) {
