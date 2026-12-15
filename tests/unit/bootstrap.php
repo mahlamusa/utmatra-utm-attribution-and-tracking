@@ -1177,6 +1177,30 @@ function remove_accents( $text ) {
 	return $text;
 }
 
+/**
+ * Stub of rest_url().
+ *
+ * @since 1.1.0
+ *
+ * @param string $path REST route path.
+ *
+ * @return string
+ */
+function rest_url( $path = '' ) {
+	return 'https://example.com/wp-json/' . ltrim( $path, '/' );
+}
+
+/**
+ * Stub of is_ssl().
+ *
+ * @since 1.1.0
+ *
+ * @return bool
+ */
+function is_ssl() {
+	return true;
+}
+
 $utmatra_src = dirname( __DIR__, 2 ) . '/src/';
 require_once $utmatra_src . 'Tracking/Attribution.php';
 require_once $utmatra_src . 'Tracking/Tracker.php';
@@ -1221,3 +1245,4 @@ require_once $utmatra_src . 'Abilities/SettingsSchema.php';
 require_once $utmatra_src . 'Abilities/LinkAbilities.php';
 require_once $utmatra_src . 'Abilities/AbilitiesRegistrar.php';
 require_once $utmatra_src . 'Admin/RestController.php';
+require_once $utmatra_src . 'Plugin.php';
