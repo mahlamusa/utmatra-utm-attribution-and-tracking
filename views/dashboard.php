@@ -1007,7 +1007,9 @@ $utmatra_agents_forced = OptIn::forced();
 				'copied'                 => __( 'Copied!', 'utmatra-utm-attribution-and-tracking' ),
 				'copyFailed'             => __( 'Copy failed', 'utmatra-utm-attribution-and-tracking' ),
 				'errorPrefix'            => __( 'Could not load data:', 'utmatra-utm-attribution-and-tracking' ),
-				'noLinks'                => __( 'No tracked links yet. Use Add tracked link to create one.', 'utmatra-utm-attribution-and-tracking' ),
+				'noLinks'                => $utmatra_can_manage_links
+					? __( 'No tracked links yet. Use Add tracked link to create one.', 'utmatra-utm-attribution-and-tracking' )
+					: __( 'No tracked links yet.', 'utmatra-utm-attribution-and-tracking' ),
 				'noLinksMatch'           => __( 'No tracked links match your search.', 'utmatra-utm-attribution-and-tracking' ),
 				'deleteSelected'         => __( 'Delete selected', 'utmatra-utm-attribution-and-tracking' ),
 				'presetSaved'            => __( 'Preset saved.', 'utmatra-utm-attribution-and-tracking' ),
