@@ -56,7 +56,7 @@ msgid "Link slug; derived from the label when omitted."
 msgstr ""
 
 #: src/Abilities/Definitions/CreatePreset.php:49
-msgid "Preset name; its slug is the preset id."
+msgid "Preset name; the preset id is derived from it."
 msgstr ""
 
 #: src/Abilities/Definitions/CreatePreset.php:55
