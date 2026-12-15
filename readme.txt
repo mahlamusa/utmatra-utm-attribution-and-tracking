@@ -184,7 +184,7 @@ Values are normalized for consistent reporting: lowercased, with whitespace repl
 
 = How do AI agents use Utmatra (WordPress Abilities)? =
 
-Utmatra registers its features with the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/), in the `utmatra` category. Agents reach them over the `wp-abilities/v1` REST namespace or the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter) (not bundled), as the authenticated user, with the same capability checks and sanitising as the dashboard. Core picks the method of `/wp-abilities/v1/abilities/<id>/run` from the annotations: GET for read abilities and DELETE for `update-settings` (destructive and idempotent), both with `input[...]` query arguments, and POST with a JSON `input` for the rest.
+Utmatra registers its features with the [WordPress Abilities API](https://developer.wordpress.org/apis/abilities-api/), in the `utmatra` category. Agents reach them over the `wp-abilities/v1` REST namespace or the [WordPress MCP Adapter](https://github.com/WordPress/mcp-adapter) (not bundled), as the authenticated user, with the same capability checks and sanitising as the dashboard. Core picks the method of `/wp-abilities/v1/abilities/<id>/run` from the annotations: GET with `input[...]` query arguments for read abilities, and POST with a JSON `input` for the rest, including `update-settings`.
 
 **Read** (`utmatra_view_reports`, read-only, public to MCP):
 

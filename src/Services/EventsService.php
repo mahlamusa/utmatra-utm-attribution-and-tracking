@@ -51,6 +51,15 @@ class EventsService {
 	public const REST_EXPORT_LIMIT = 10000;
 
 	/**
+	 * Largest events page size.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var int
+	 */
+	public const MAX_PER_PAGE = 200;
+
+	/**
 	 * Paginated, filterable event rows, newest first.
 	 *
 	 * The date range matches the stats report, so the two partition the same
@@ -97,7 +106,7 @@ class EventsService {
 				break;
 		}
 
-		$per_page = min( 200, max( 1, absint( $args['per_page'] ?? 50 ) ) );
+		$per_page = min( self::MAX_PER_PAGE, max( 1, absint( $args['per_page'] ?? 50 ) ) );
 		$page     = max( 1, absint( $args['page'] ?? 1 ) );
 		$offset   = ( $page - 1 ) * $per_page;
 
