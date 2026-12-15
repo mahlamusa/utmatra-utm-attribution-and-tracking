@@ -9,6 +9,7 @@
 
 use Utmatra\Abilities\Definitions\SendTestEmail;
 use Utmatra\Abilities\Definitions\SendTestWebhook;
+use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Reports\WeeklyEmail;
 use Utmatra\Rest\Controllers\NotificationsController;
 use Utmatra\Services\NotificationsService;
@@ -19,6 +20,18 @@ if ( ! class_exists( WeeklyEmail::class ) ) {
 }
 require_once dirname( __DIR__, 2 ) . '/src/Abilities/Definitions/SendTestEmail.php';
 require_once dirname( __DIR__, 2 ) . '/src/Abilities/Definitions/SendTestWebhook.php';
+
+/**
+ * Save a webhook URL, so a test webhook is sent rather than refused.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function utmatra_test_notifications_webhook_url(): void {
+	$GLOBALS['utmatra_test']['options'][ ConversionWebhook::OPTION_URL ] = 'https://hooks.example.test/in';
+	$GLOBALS['utmatra_test']['options']['utmatra_webhook_secret']       = 'secret';
+}
 
 return array(
 	'a second test email inside the window is a 429'           => static function () {
@@ -33,7 +46,8 @@ return array(
 	},
 
 	'a second test webhook inside the window is a 429'         => static function () {
-		utmatra_assert_true( NotificationsService::send_test_webhook()->is_ok() );
+		utmatra_test_notifications_webhook_url();
+		utmatra_assert_same( array( 'sent' => true ), NotificationsService::send_test_webhook()->data() );
 		utmatra_assert_same( 429, NotificationsService::send_test_webhook( 'zapier', true )->status() );
 	},
 
@@ -63,11 +77,13 @@ return array(
 		utmatra_assert_same( array( 'message' ), array_keys( $response->get_data() ) );
 		utmatra_assert_true( 0 === strpos( $response->get_data()['message'], 'A test was sent a moment ago.' ) );
 
+		utmatra_test_notifications_webhook_url();
 		utmatra_assert_same( 200, NotificationsController::send_test_webhook( new WP_REST_Request() )->get_status() );
 		utmatra_assert_same( 429, NotificationsController::send_test_webhook( new WP_REST_Request() )->get_status() );
 	},
 
 	'the abilities return a 429 error and fire nothing'        => static function () {
+		utmatra_test_notifications_webhook_url();
 		foreach ( array( SendTestEmail::class, SendTestWebhook::class ) as $class ) {
 			$GLOBALS['utmatra_test']['did_actions'] = array();
 			utmatra_assert_true( is_array( $class::execute( array() ) ) );
@@ -78,5 +94,30 @@ return array(
 			utmatra_assert_same( array( 'status' => 429 ), $error->get_error_data() );
 			utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['did_actions']['utmatra_ability_executed'] ) );
 		}
+	},
+
+	'a webhook test that sent nothing does not hold back the next' => static function () {
+		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_webhook()->data() );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['transients'] );
+
+		utmatra_test_notifications_webhook_url();
+		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_webhook( 'hubspot', false )->data() );
+		utmatra_assert_same( array( 'sent' => true ), NotificationsService::send_test_webhook( 'zapier', true )->data() );
+		utmatra_assert_same( 429, NotificationsService::send_test_webhook( 'zapier', true )->status() );
+	},
+
+	'a refused send leaves another user and test window alone'  => static function () {
+		utmatra_assert_true( NotificationsService::send_test_email()->is_ok() );
+		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_webhook()->data() );
+		utmatra_assert_same( 429, NotificationsService::send_test_email()->status() );
+	},
+
+	'the rest route and ability let the user retry after sent false' => static function () {
+		utmatra_assert_same( array( 'sent' => false ), NotificationsController::send_test_webhook( new WP_REST_Request() )->get_data() );
+		utmatra_assert_same( array( 'sent' => false ), SendTestWebhook::execute( array() ) );
+
+		utmatra_test_notifications_webhook_url();
+		utmatra_assert_same( array( 'sent' => true ), SendTestWebhook::execute( array() ) );
+		utmatra_assert_instance_of( WP_Error::class, SendTestWebhook::execute( array() ) );
 	},
 );

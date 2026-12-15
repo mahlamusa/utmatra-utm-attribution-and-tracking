@@ -1035,6 +1035,20 @@ function set_transient( $transient, $value, $expiration = 0 ) {
 }
 
 /**
+ * Stub of delete_transient(); removes the value from `transients`.
+ *
+ * @since 1.1.0
+ *
+ * @param string $transient Transient name.
+ *
+ * @return true
+ */
+function delete_transient( $transient ) {
+	unset( $GLOBALS['utmatra_test']['transients'][ $transient ] );
+	return true;
+}
+
+/**
  * Stub of _n().
  *
  * @since 1.1.0

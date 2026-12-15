@@ -45,7 +45,7 @@ class NotificationsService {
 	 * @return Result `{ sent }` (whether wp_mail() accepted the email), or the 429 `utmatra_test_send_throttled` error.
 	 */
 	public static function send_test_email(): Result {
-		return self::throttle( 'email' ) ?? Result::ok( array( 'sent' => WeeklyEmail::send( true ) ) );
+		return self::throttle( 'email' ) ?? self::sent( 'email', WeeklyEmail::send( true ) );
 	}
 
 	/**
@@ -62,17 +62,17 @@ class NotificationsService {
 	 * @return Result `{ sent }` (whether the receiver accepted the payload), or the 429 `utmatra_test_send_throttled` error.
 	 */
 	public static function send_test_webhook( string $preset = '', ?bool $leads = null ): Result {
-		return self::throttle( 'webhook' ) ?? Result::ok( array( 'sent' => ConversionWebhook::send_test( $preset, $leads ) ) );
+		return self::throttle( 'webhook' ) ?? self::sent( 'webhook', ConversionWebhook::send_test( $preset, $leads ) );
 	}
 
 	/**
 	 * Count a test send for the current user, or refuse it inside the window.
 	 *
-	 * Every send that goes ahead, whatever its outcome (including sent:false
-	 * when no webhook URL is saved), starts a window of TEST_SEND_INTERVAL
+	 * Every send that goes ahead starts a window of TEST_SEND_INTERVAL
 	 * seconds, kept in a transient per user and test, so one user's sends
 	 * never hold back another's and the email and webhook tests are limited
-	 * separately.
+	 * separately. sent() ends the window again when the send reports
+	 * sent:false.
 	 *
 	 * @since 1.1.0
 	 *
@@ -81,7 +81,7 @@ class NotificationsService {
 	 * @return Result|null Null when the send may go ahead, the 429 error otherwise.
 	 */
 	private static function throttle( string $test ): ?Result {
-		$transient = 'utmatra_test_send_' . $test . '_' . get_current_user_id();
+		$transient = self::transient( $test );
 		$last      = get_transient( $transient );
 		$now       = time();
 		$wait      = is_numeric( $last ) ? self::TEST_SEND_INTERVAL - ( $now - (int) $last ) : 0;
@@ -101,5 +101,41 @@ class NotificationsService {
 		set_transient( $transient, $now, self::TEST_SEND_INTERVAL );
 
 		return null;
+	}
+
+	/**
+	 * The `{ sent }` result of a send that went ahead.
+	 *
+	 * A send that reports sent:false ends the user's window for that test,
+	 * so an admin who fixes the setting that stopped it (no webhook URL, the
+	 * HubSpot preset without form leads) can retry at once. A receiver or
+	 * mailer that refused the send is retried at once too.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $test Which test: 'email' or 'webhook'.
+	 * @param bool   $sent Whether the send was accepted.
+	 *
+	 * @return Result `{ sent }`.
+	 */
+	private static function sent( string $test, bool $sent ): Result {
+		if ( ! $sent ) {
+			delete_transient( self::transient( $test ) );
+		}
+
+		return Result::ok( array( 'sent' => $sent ) );
+	}
+
+	/**
+	 * The transient holding the current user's last send of a test.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $test Which test: 'email' or 'webhook'.
+	 *
+	 * @return string
+	 */
+	private static function transient( string $test ): string {
+		return 'utmatra_test_send_' . $test . '_' . get_current_user_id();
 	}
 }
