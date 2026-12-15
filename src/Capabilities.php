@@ -2,8 +2,9 @@
 /**
  * Capabilities — the three Utmatra access tiers and their hierarchy.
  *
- * Also grants the tiers to administrators on activation and upgrade, and
- * removes them from every role on uninstall.
+ * Also grants the tiers to administrators on activation and upgrade (and,
+ * on the first upgrade from 1.0.0, to every role holding `manage_options`),
+ * and removes them from every role on uninstall.
  *
  * @since 1.1.0
  *
@@ -11,6 +12,8 @@
  */
 
 namespace Utmatra;
+
+use Utmatra\DB\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -77,10 +80,17 @@ class Capabilities {
 	 * Grant the three tiers to the administrator role and record the version.
 	 *
 	 * Runs on activation and, through maybe_upgrade(), once per site on
-	 * upgrade, so existing administrators keep full access. Core builds the
-	 * current user's capabilities before `init`, so they are rebuilt here
-	 * too; otherwise a logged-in administrator would lack the new tiers for
-	 * the rest of the request that grants them.
+	 * upgrade, so existing administrators keep full access. On the first
+	 * grant on a site that already ran Utmatra 1.0.0, which gated every
+	 * screen on `manage_options`, every role holding `manage_options` gets
+	 * the tiers too, so custom roles keep their access. Fresh installs and
+	 * later runs grant the administrator only and never restore a tier a
+	 * site owner removed from another role. Callers must run this before
+	 * Schema::install() so a fresh site is not mistaken for an upgrade.
+	 *
+	 * Core builds the current user's capabilities before `init`, so they
+	 * are rebuilt here too; otherwise a logged-in user would lack the new
+	 * tiers for the rest of the request that grants them.
 	 *
 	 * @since 1.1.0
 	 *
@@ -93,8 +103,19 @@ class Capabilities {
 			return;
 		}
 
-		foreach ( self::all() as $cap ) {
-			$role->add_cap( $cap );
+		$roles = array( $role );
+		if ( false === get_option( self::VERSION_OPTION ) && Schema::is_installed() ) {
+			foreach ( wp_roles()->role_objects as $other ) {
+				if ( 'administrator' !== $other->name && ! empty( $other->capabilities['manage_options'] ) ) {
+					$roles[] = $other;
+				}
+			}
+		}
+
+		foreach ( $roles as $grantee ) {
+			foreach ( self::all() as $cap ) {
+				$grantee->add_cap( $cap );
+			}
 		}
 
 		if ( is_user_logged_in() ) {

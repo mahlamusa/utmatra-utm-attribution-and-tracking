@@ -85,18 +85,18 @@ class Plugin {
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Registers the schedule-heal hook.
-	 * @since 1.1.0 Hooks the abilities registrar.
-	 * @since 1.1.0 Hooks the capabilities upgrade.
-	 * @since 1.1.0 Registers the public lead action.
+	 * @since 1.1.0 Hooks the abilities registrar, the capabilities upgrade (ahead of the schema upgrade) and the public lead action.
 	 * @return void
 	 */
 	private function init_hooks(): void {
+		// Grant the custom capabilities on existing sites, once per site.
+		// Hooked before the schema check, which would otherwise make a fresh
+		// site look like an upgrade from 1.0.0.
+		add_action( 'init', array( Capabilities::class, 'maybe_upgrade' ), 0 );
+
 		// DB version check on every load. This runs during `plugins_loaded`
 		// itself, so hook `init` (priority 0) rather than `plugins_loaded`.
 		add_action( 'init', array( Schema::class, 'maybe_upgrade' ), 0 );
-
-		// Grant the custom capabilities on existing sites, once per site.
-		add_action( 'init', array( Capabilities::class, 'maybe_upgrade' ), 0 );
 
 		// Register utmatra_track query var.
 		add_filter( 'query_vars', array( Tracker::class, 'register_query_vars' ) );
@@ -268,12 +268,13 @@ class Plugin {
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Resets the schedule-heal throttle.
-	 * @since 1.1.0 Grants the custom capabilities to administrators.
+	 * @since 1.1.0 Grants the custom capabilities before installing the schema.
 	 * @return void
 	 */
 	public static function activate(): void {
-		Schema::install();
+		// Before the schema install, so a fresh site is not taken for an upgrade.
 		Capabilities::register();
+		Schema::install();
 		if ( ! get_option( 'utmatra_salt' ) ) {
 			add_option( 'utmatra_salt', wp_generate_password( 64, true, true ) );
 		}
