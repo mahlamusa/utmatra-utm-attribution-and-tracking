@@ -6,8 +6,8 @@
  * or `view_admin_dashboard` from wp-admin to My Account, so a role holding
  * only `read` and a Utmatra capability could not open the Utmatra
  * dashboard. This lifts that redirect for users who hold a Utmatra
- * capability, leaving them the wp-admin a `read` user gets without
- * WooCommerce. Users without one keep WooCommerce's behaviour.
+ * capability. It grants no capability: they get the menus their role
+ * gives them. Users without one keep WooCommerce's behaviour.
  *
  * @since 1.1.0
  *
