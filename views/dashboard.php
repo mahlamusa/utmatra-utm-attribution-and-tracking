@@ -468,7 +468,7 @@ $utmatra_agents_forced = OptIn::forced();
 		<?php endif; ?>
 
 		<form id="utmatra-settings-form" class="utmatra-settings-form">
-			<fieldset class="utmatra-settings-fieldset"<?php disabled( ! $utmatra_can_manage_settings ); ?>>
+			<fieldset class="utmatra-settings-fieldset"<?php disabled( ! $utmatra_can_manage_settings ); ?><?php echo $utmatra_can_manage_settings ? '' : ' aria-describedby="utmatra-settings-readonly-notice"'; ?>>
 
 			<section class="utmatra-settings-section" aria-labelledby="utmatra-settings-tracking">
 				<div class="utmatra-settings-section__intro">
@@ -538,7 +538,7 @@ $utmatra_agents_forced = OptIn::forced();
 						<span class="utmatra-field__label"><?php esc_html_e( 'AI agents', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 						<div class="utmatra-field__control">
 							<label class="utmatra-switch" for="utmatra-allow-agent-settings">
-								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input"<?php disabled( $utmatra_agents_forced ); ?> />
+								<input type="checkbox" id="utmatra-allow-agent-settings" name="allow_agent_settings" class="utmatra-switch__input"<?php disabled( $utmatra_agents_forced ); ?><?php echo $utmatra_agents_forced ? ' aria-describedby="utmatra-allow-agent-settings-forced"' : ''; ?> />
 								<span class="utmatra-switch__track" aria-hidden="true"></span>
 								<span class="utmatra-switch__text"><?php esc_html_e( 'Allow AI agents to change settings', 'utmatra-utm-attribution-and-tracking' ); ?></span>
 							</label>
