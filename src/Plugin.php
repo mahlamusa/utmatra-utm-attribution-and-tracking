@@ -3,9 +3,7 @@
  * Plugin singleton — wires all hooks together.
  *
  * @since 1.0.0
- * @since 1.1.0 Wires the abilities registrar.
- * @since 1.1.0 Grants the custom capabilities on activation and upgrade.
- * @since 1.1.0 Registers the public lead action and lets Utmatra users into wp-admin on WooCommerce sites.
+ * @since 1.1.0 Wires the abilities registrar, grants the custom capabilities on activation and upgrade, registers the public lead action and lets Utmatra users into wp-admin on WooCommerce sites.
  *
  * @package Utmatra
  */

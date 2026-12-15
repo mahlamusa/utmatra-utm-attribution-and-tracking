@@ -7,8 +7,7 @@
  * On multisite every site is cleaned up individually.
  *
  * @since 1.0.0
- * @since 1.1.0 Deletes the AI agent settings opt-in option.
- * @since 1.1.0 Removes the custom capabilities from every role.
+ * @since 1.1.0 Deletes the AI agent settings opt-in option and removes the custom capabilities from every role.
  *
  * @package Utmatra
  */
@@ -23,8 +22,7 @@ require_once __DIR__ . '/src/Capabilities.php';
  * Remove the events table, options, transients, scheduled jobs and capabilities for the current site.
  *
  * @since 1.0.0
- * @since 1.1.0 Deletes the AI agent settings opt-in option.
- * @since 1.1.0 Removes the custom capabilities from every role.
+ * @since 1.1.0 Deletes the AI agent settings opt-in option and removes the custom capabilities from every role.
  * @return void
  */
 function utmatra_uninstall_site(): void {
