@@ -164,7 +164,7 @@ return array(
 
 		utmatra_assert_true( $first !== $second );
 		utmatra_assert_same( array( 'a', 'b' ), array_column( PresetsService::all(), 'utm_source' ) );
-		utmatra_assert_true( 1 === preg_match( '/^[a-z0-9_-]+$/', $first ) );
+		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+$/', $first ) );
 	},
 
 	'an existing long-named preset still lists, re-saves and deletes' => static function () {

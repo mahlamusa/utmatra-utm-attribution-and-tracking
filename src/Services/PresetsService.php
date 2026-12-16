@@ -127,7 +127,7 @@ class PresetsService {
 	 * runs), so a non-ASCII name can never get the same id as an ASCII name
 	 * such as the hex string it encodes to.
 	 *
-	 * sanitize_title() cuts the URL-encoded name at 200 characters (about 22
+	 * sanitize_title() cuts the URL-encoded name at 200 characters (about 23
 	 * Japanese characters), so two long names with the same start would get
 	 * the same id and replace each other. A name that reaches the cut gets
 	 * `_` and the first 8 hex characters of the MD5 of its lowercased name
