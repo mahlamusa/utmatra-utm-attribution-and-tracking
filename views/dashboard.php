@@ -7,7 +7,7 @@
  * assets/js/dashboard.js through the utmatra/v1 REST routes.
  *
  * @since 1.0.0
- * @since 1.1.0 Adds the switch that allows AI agents to change settings, shows its effective state, and renders link, preset and settings controls only for users who can save them.
+ * @since 1.1.0 Adds the switch that allows AI agents to change settings, shows its effective state, renders link, preset and settings controls only for users who can save them, and words the onboarding link step and untagged-tracking hint for users who cannot change links or settings.
  *
  * @package Utmatra\Admin
  */
@@ -163,12 +163,15 @@ $utmatra_agents_forced = OptIn::forced();
 					<li class="utmatra-step">
 						<span class="utmatra-step__num" aria-hidden="true">2</span>
 						<div>
-							<h3><?php esc_html_e( 'Or create a tracked short link', 'utmatra-utm-attribution-and-tracking' ); ?></h3>
-							<p><?php esc_html_e( 'A tracked link counts the click before forwarding the visitor, and comes with a QR code.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
 							<?php if ( $utmatra_can_manage_links ) : ?>
+								<h3><?php esc_html_e( 'Or create a tracked short link', 'utmatra-utm-attribution-and-tracking' ); ?></h3>
+								<p><?php esc_html_e( 'A tracked link counts the click before forwarding the visitor, and comes with a QR code.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
 								<p class="utmatra-step__action">
 									<button type="button" class="button" id="utmatra-onboarding-add"><?php esc_html_e( 'Create a tracked link', 'utmatra-utm-attribution-and-tracking' ); ?></button>
 								</p>
+							<?php else : ?>
+								<h3><?php esc_html_e( 'Or use a tracked short link', 'utmatra-utm-attribution-and-tracking' ); ?></h3>
+								<p><?php esc_html_e( 'A tracked link counts the click before forwarding the visitor, and comes with a QR code. Ask someone who manages Utmatra links to create one, then copy it or its QR code from the Links tab.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
 							<?php endif; ?>
 						</div>
 					</li>
@@ -280,7 +283,15 @@ $utmatra_agents_forced = OptIn::forced();
 						<div class="utmatra-card__body">
 							<ol class="utmatra-bars" id="utmatra-bars-channel" aria-labelledby="utmatra-title-channel"></ol>
 							<p class="description utmatra-nodata" hidden><?php esc_html_e( 'No data for this period.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
-							<p class="utmatra-field__hint" id="utmatra-channel-hint" hidden><?php esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. Turn it on in Settings to see direct, organic, social, AI-assistant and referral visits.', 'utmatra-utm-attribution-and-tracking' ); ?></p>
+							<p class="utmatra-field__hint" id="utmatra-channel-hint" hidden>
+								<?php
+								if ( $utmatra_can_manage_settings ) {
+									esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. Turn it on in Settings to see direct, organic, social, AI-assistant and referral visits.', 'utmatra-utm-attribution-and-tracking' );
+								} else {
+									esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. Ask someone who manages Utmatra settings to turn it on to see direct, organic, social, AI-assistant and referral visits.', 'utmatra-utm-attribution-and-tracking' );
+								}
+								?>
+							</p>
 						</div>
 					</div>
 					<div class="utmatra-card utmatra-card--bars">
