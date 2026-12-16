@@ -63,6 +63,22 @@ class SettingsService {
 	);
 
 	/**
+	 * Settings saved only from the dashboard, never by an AI agent.
+	 *
+	 * POST utmatra/v1/settings ignores them without a valid dashboard nonce
+	 * and the update-settings ability leaves them out of its input schema,
+	 * so an agent cannot opt itself in or redirect the conversion webhook.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string[]
+	 */
+	public const DASHBOARD_ONLY_KEYS = array(
+		'allow_agent_settings',
+		'webhook_url',
+	);
+
+	/**
 	 * The current settings, safe to hand to an AI agent.
 	 *
 	 * Same keys as the save response, plus whether agents may change

@@ -47,7 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The first-run checklist and the Channels card word their prompts for the user's access. Users who cannot manage links are asked to get a tracked link from someone who manages Utmatra links instead of being told to create one, and users who cannot manage settings are asked to have untagged visit tracking turned on instead of being sent to Settings.
 - The "Allow AI agents to change settings" switch shows the effective state after the `utmatra_abilities_allow_settings_writes` filter. When the filter forces it, the switch is disabled with an explanation naming the filter, and saving the settings leaves the stored option unchanged.
 - Tested up to WordPress 7.2.
-- For developers: new public methods `Tracker::should_record_user()` and `EventsService::public_destination()`, and the REST routes are registered by their controllers in `Rest\Controllers` (shared route arguments in `RouteArgs`). Order key stripping is in `Services\Support\OrderKeyStripper` and the export in `EventsExportService`; `EventsService::export()` and `export_sample()` delegate to it.
+- For developers: new public methods `Tracker::should_record_user()` and `EventsService::public_destination()`, and the REST routes are registered by their controllers in `Rest\Controllers` (shared route arguments in `RouteArgs`). Order key stripping is in `Services\Support\OrderKeyStripper` and the export in `EventsExportService`; `EventsService::export()` and `export_sample()` delegate to it. An event row's kind and public destination are derived in `Services\Support\EventRow`, used by both services, and the settings only the dashboard may save are listed in `SettingsService::DASHBOARD_ONLY_KEYS`.
 
 ### Fixed
 

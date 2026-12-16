@@ -77,6 +77,7 @@ class Bootstrap {
 		require_once $base . 'Services/Support/OptionLock.php';
 		require_once $base . 'Services/Support/UtmNormalizer.php';
 		require_once $base . 'Services/Support/OrderKeyStripper.php';
+		require_once $base . 'Services/Support/EventRow.php';
 		require_once $base . 'Services/LinkValidator.php';
 		require_once $base . 'Services/PresetsService.php';
 		require_once $base . 'Services/LinksService.php';
