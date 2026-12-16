@@ -12,6 +12,7 @@ namespace Utmatra\Rest\Controllers;
 use Utmatra\Admin\RestController;
 use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Services\SettingsService;
+use Utmatra\Services\Support\Result;
 use Utmatra\Services\Support\ResultAdapter;
 use WP_Error;
 use WP_REST_Request;
@@ -129,18 +130,22 @@ class SettingsController {
 	 * dashboard, so an agent calling the route with the user's credentials
 	 * (an application password, say) cannot opt itself in or send the
 	 * conversion data to a receiver of its choice; without a valid nonce
-	 * they are ignored and the other settings are saved.
+	 * they are ignored and the other settings are saved. For the same reason
+	 * the response carries the full `webhook_url` only for the dashboard;
+	 * other callers get its host, as the get-settings ability returns it,
+	 * because its path or query can embed a token.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController; delegates to SettingsService, accepts `allow_agent_settings` and saves it and `webhook_url` only with a valid dashboard nonce.
+	 * @since 1.1.0 Moved from RestController; delegates to SettingsService, accepts `allow_agent_settings` and saves it and `webhook_url` only with a valid dashboard nonce; returns the full `webhook_url` only with that nonce, its host otherwise.
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 *
 	 * @return WP_REST_Response
 	 */
 	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
-		$params = array();
-		$keys   = self::from_dashboard( $request ) ? self::KEYS : array_diff( self::KEYS, self::DASHBOARD_ONLY_KEYS );
+		$params    = array();
+		$dashboard = self::from_dashboard( $request );
+		$keys      = $dashboard ? self::KEYS : array_diff( self::KEYS, self::DASHBOARD_ONLY_KEYS );
 		// Only sent params: SettingsService::save() keeps a setting whose key is
 		// absent, so RequestInput::pick() (null for absent keys) would reset it.
 		foreach ( $keys as $key ) {
@@ -149,7 +154,14 @@ class SettingsController {
 			}
 		}
 
-		return ResultAdapter::to_rest_response( SettingsService::save( $params ) );
+		$result = SettingsService::save( $params );
+		if ( ! $dashboard && $result->is_ok() ) {
+			$data                = $result->data();
+			$data['webhook_url'] = SettingsService::webhook_host( $data['webhook_url'] );
+			$result              = Result::ok( $data, $result->status() );
+		}
+
+		return ResultAdapter::to_rest_response( $result );
 	}
 
 	/**
