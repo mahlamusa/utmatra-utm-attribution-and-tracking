@@ -17,7 +17,7 @@
  * leads carry attribution. Administrators are still redirected.
  *
  * @since 1.0.0
- * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click.
+ * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click; their orders and leads are recorded without attribution.
  *
  * @package Utmatra\Tracking
  */
@@ -33,7 +33,7 @@ defined( 'ABSPATH' ) || exit;
  * Tracker
  *
  * @since 1.0.0
- * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click.
+ * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click; their orders and leads are recorded without attribution.
  */
 class Tracker {
 
