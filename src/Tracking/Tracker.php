@@ -574,16 +574,19 @@ class Tracker {
 	 *
 	 * A REST request sent without a REST nonce runs as no user even when the
 	 * visitor is logged in (Contact Form 7 submits its forms that way), so
-	 * without a current user the logged-in cookie is checked instead. This
-	 * only decides what is recorded, never what the request may do.
+	 * on a REST request without a current user the logged-in cookie is
+	 * checked instead. Other requests already resolved the user from that
+	 * cookie, so they skip the second check. This only decides what is
+	 * recorded, never what the request may do.
 	 *
 	 * @since 1.1.0 Split out of should_track() so administrators are redirected but not recorded; public so the beacon enqueue shares it.
 	 * @return bool
 	 */
 	public static function should_record_user(): bool {
+		$is_admin = false;
 		if ( is_user_logged_in() ) {
 			$is_admin = current_user_can( 'manage_options' );
-		} else {
+		} elseif ( wp_is_serving_rest_request() ) {
 			$cookie_user = wp_validate_auth_cookie( '', 'logged_in' );
 			$is_admin    = $cookie_user && user_can( $cookie_user, 'manage_options' );
 		}

@@ -193,6 +193,17 @@ function wp_validate_auth_cookie( $cookie = '', $scheme = '' ) {
 }
 
 /**
+ * Stub of wp_is_serving_rest_request(); the test state's `rest` flag.
+ *
+ * @since 1.1.0
+ *
+ * @return bool
+ */
+function wp_is_serving_rest_request() {
+	return ! empty( $GLOBALS['utmatra_test']['rest'] );
+}
+
+/**
  * Stub of user_can(); checks the test state's capabilities.
  *
  * @since 1.1.0
