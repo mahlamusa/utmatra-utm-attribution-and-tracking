@@ -88,7 +88,7 @@ return array(
 		}
 	},
 
-	'an existing link whose slug is now rejected stays editable' => static function () {
+	'an existing link with a slug longer than the validator allows stays editable' => static function () {
 		$slug                                                = str_repeat( 'y', 70 );
 		$GLOBALS['utmatra_test']['options']['utmatra_links'] = array(
 			$slug => array(
