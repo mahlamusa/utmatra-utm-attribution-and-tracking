@@ -114,6 +114,8 @@ class EventsExportService {
 		// custom parameter name (empty string when the row carries no value),
 		// so the client-side CSV gains a column per custom parameter. Plain
 		// names are safe as keys: every events-table column name is reserved.
+		// A list value is written as its JSON, as event reads return it, and
+		// a value whose text holds an order key is left blank.
 		$custom_params = Tracker::custom_params();
 		foreach ( (array) $rows as $index => $row ) {
 			if ( isset( $row['destination'] ) ) {
@@ -126,7 +128,8 @@ class EventsExportService {
 			$decoded = json_decode( (string) ( $row['custom'] ?? '' ), true );
 			unset( $rows[ $index ]['custom'] );
 			foreach ( $custom_params as $name ) {
-				$value                   = isset( $decoded[ $name ] ) ? (string) $decoded[ $name ] : '';
+				$value                   = $decoded[ $name ] ?? '';
+				$value                   = is_array( $value ) ? (string) wp_json_encode( $value ) : (string) $value;
 				$rows[ $index ][ $name ] = OrderKeyStripper::contains_order_key( $value ) ? '' : $value;
 			}
 		}
