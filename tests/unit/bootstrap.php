@@ -25,6 +25,7 @@ function utmatra_test_reset(): void {
 		'options'    => array(),
 		'caps'       => array(),
 		'filters'    => array(),
+		'applied'    => array(),
 		'actions'    => array(),
 		'categories' => array(),
 		'abilities'  => array(),
@@ -81,6 +82,19 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
 }
 
 /**
+ * Stub of has_filter(); whether a callback is hooked.
+ *
+ * @since 1.1.0
+ *
+ * @param string $hook Hook name.
+ *
+ * @return bool
+ */
+function has_filter( $hook ) {
+	return ! empty( $GLOBALS['utmatra_test']['filters'][ $hook ] );
+}
+
+/**
  * Stub of apply_filters().
  *
  * @since 1.1.0
@@ -92,6 +106,7 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
  * @return mixed
  */
 function apply_filters( $hook, $value, ...$args ) {
+	$GLOBALS['utmatra_test']['applied'][] = $hook;
 	foreach ( $GLOBALS['utmatra_test']['filters'][ $hook ] ?? array() as $callback ) {
 		$value = $callback( $value, ...$args );
 	}

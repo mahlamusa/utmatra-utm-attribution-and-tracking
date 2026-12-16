@@ -121,6 +121,17 @@ return array(
 		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?key=wc_shop_abc&a=1' ) );
 		$reset();
 	},
+	'never applies the order key filter when no callback is hooked' => static function () {
+		( static function () {
+			self::$prefixes = null;
+		} )->bindTo( null, OrderKeyStripper::class )();
+		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc_order_abc' ) );
+		utmatra_assert_false( OrderKeyStripper::contains_order_key( 'wc_shop_abc' ) );
+		utmatra_assert_false( in_array( 'woocommerce_generate_order_key', $GLOBALS['utmatra_test']['applied'], true ) );
+		( static function () {
+			self::$prefixes = null;
+		} )->bindTo( null, OrderKeyStripper::class )();
+	},
 	'never matches a bare wc_ prefix or a key the filter replaces whole' => static function () {
 		$reset = static function () {
 			( static function () {

@@ -65,8 +65,9 @@ class OrderKeyStripper {
 	 * (keys made before a filter was added keep it); when the filter keeps the
 	 * random part and puts something else before it, that prefix (`wc_` plus
 	 * the text before the random part) is matched too. A prefix of `wc_`
-	 * alone is never used: it would match text that holds no key. Worked out
-	 * once per request.
+	 * alone is never used: it would match text that holds no key. The filter
+	 * is only applied when a callback is hooked to it, so a site without one
+	 * never runs it. Worked out once per request.
 	 *
 	 * @since 1.1.0
 	 *
@@ -78,8 +79,11 @@ class OrderKeyStripper {
 		}
 
 		self::$prefixes = array( 'wc_order_' );
-		$filtered       = apply_filters( 'woocommerce_generate_order_key', 'order_' . self::PROBE ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce hook, applied read-only to learn the site's order key prefix.
-		$at             = is_string( $filtered ) ? stripos( $filtered, self::PROBE ) : false;
+		if ( ! has_filter( 'woocommerce_generate_order_key' ) ) {
+			return self::$prefixes;
+		}
+		$filtered = apply_filters( 'woocommerce_generate_order_key', 'order_' . self::PROBE ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce hook, applied read-only to learn the site's order key prefix.
+		$at       = is_string( $filtered ) ? stripos( $filtered, self::PROBE ) : false;
 		if ( false !== $at && $at > 0 ) {
 			$prefix = 'wc_' . substr( $filtered, 0, $at );
 			if ( 0 !== strcasecmp( $prefix, 'wc_order_' ) ) {
