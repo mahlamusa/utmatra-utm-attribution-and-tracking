@@ -56,6 +56,18 @@ return array(
 		utmatra_assert_instance_of( stdClass::class, EventsService::format_event( array( 'id' => 1, 'custom' => '{"key":"wc_order_abc"}' ) )['custom'] );
 	},
 
+	'format event leaves out a meta value holding an order key' => static function () {
+		$event = EventsService::format_event(
+			array(
+				'id'   => 1,
+				'meta' => '{"integration":"cf7","form_title":"wc%5Forder_abc","lead_id":7,"nested":{"url":"/?key=wc_order_x"},"list":["a"],"none":null}',
+			)
+		);
+
+		utmatra_assert_same( array( 'integration', 'lead_id', 'list', 'none' ), array_keys( get_object_vars( $event['meta'] ) ) );
+		utmatra_assert_instance_of( stdClass::class, EventsService::format_event( array( 'id' => 1, 'meta' => '{"a":"wc_order_abc"}' ) )['meta'] );
+	},
+
 	'format event order total is null when empty'        => static function () {
 		utmatra_assert_same( null, EventsService::format_event( array( 'id' => 1, 'order_total' => '' ) )['order_total'] );
 		utmatra_assert_same( null, EventsService::format_event( array( 'id' => 1 ) )['order_total'] );

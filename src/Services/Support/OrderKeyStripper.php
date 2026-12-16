@@ -37,6 +37,60 @@ class OrderKeyStripper {
 	private const MAX_DECODE_PASSES = 8;
 
 	/**
+	 * Stand-in for the random part of an order key, used to probe the
+	 * `woocommerce_generate_order_key` filter (13 characters, as WooCommerce
+	 * generates).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string
+	 */
+	private const PROBE = 'utmatraprobe7';
+
+	/**
+	 * The order key prefixes of this request, see prefixes().
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string[]|null
+	 */
+	private static $prefixes = null;
+
+	/**
+	 * The prefixes an order key on this site starts with.
+	 *
+	 * WooCommerce builds a key as `wc_` plus the `woocommerce_generate_order_key`
+	 * filter applied to `order_` and 13 random characters, so the key is
+	 * `wc_order_...` unless a site filters it. `wc_order_` is always matched
+	 * (keys made before a filter was added keep it); when the filter keeps the
+	 * random part and puts something else before it, that prefix (`wc_` plus
+	 * the text before the random part) is matched too. A prefix of `wc_`
+	 * alone is never used: it would match text that holds no key. Worked out
+	 * once per request.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string[]
+	 */
+	private static function prefixes(): array {
+		if ( null !== self::$prefixes ) {
+			return self::$prefixes;
+		}
+
+		self::$prefixes = array( 'wc_order_' );
+		$filtered       = apply_filters( 'woocommerce_generate_order_key', 'order_' . self::PROBE ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce hook, applied read-only to learn the site's order key prefix.
+		$at             = is_string( $filtered ) ? stripos( $filtered, self::PROBE ) : false;
+		if ( false !== $at && $at > 0 ) {
+			$prefix = 'wc_' . substr( $filtered, 0, $at );
+			if ( 0 !== strcasecmp( $prefix, 'wc_order_' ) ) {
+				self::$prefixes[] = $prefix;
+			}
+		}
+
+		return self::$prefixes;
+	}
+
+	/**
 	 * A URL without its WooCommerce order key.
 	 *
 	 * Visit, incoming and lead rows store the landing or form page and every
@@ -51,7 +105,9 @@ class OrderKeyStripper {
 	 * `[]` dropped, `.` and spaces read as `_`). A fragment holding an order
 	 * key loses the `&` separated pairs that hold it when it is query
 	 * shaped (`#a=1&key=...` or `#/path?a=1&key=...`), and is dropped whole
-	 * otherwise. Everything else is kept exactly as stored, and a URL
+	 * otherwise. A path segment holding an order key (plain or URL encoded)
+	 * is removed, and a URL whose scheme or host part holds one is dropped
+	 * whole. Everything else is kept exactly as stored, and a URL
 	 * without an order key (or, with `$any_key`, a `key` argument) is
 	 * returned unchanged.
 	 *
@@ -72,22 +128,96 @@ class OrderKeyStripper {
 				$fragment = self::strip_fragment( $fragment );
 			}
 		}
+		$query    = '';
 		$question = strpos( $url, '?' );
-		if ( false === $question ) {
-			return $url . $fragment;
+		if ( false !== $question ) {
+			$query = substr( $url, $question );
+			$url   = substr( $url, 0, $question );
+			$kept  = self::without_key_pairs( substr( $query, 1 ), $any_key );
+			if ( '?' . $kept !== $query ) {
+				$query = '' === $kept ? '' : '?' . $kept;
+			}
+		}
+		if ( self::contains_order_key( $url ) ) {
+			$url = self::without_key_segments( $url );
+			if ( null === $url ) {
+				return '';
+			}
 		}
 
-		$query = substr( $url, $question + 1 );
-		$kept  = self::without_key_pairs( $query, $any_key );
-		if ( $kept === $query ) {
-			return $url . $fragment;
+		return $url . $query . $fragment;
+	}
+
+	/**
+	 * A URL before its query string, without the path segments holding an order key.
+	 *
+	 * The scheme and host are kept; when they hold a key (say in a `user@`
+	 * part) the whole URL is to be dropped.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $url URL without its query string and fragment.
+	 *
+	 * @return string|null The URL without the segments, or null when the scheme and host hold a key.
+	 */
+	private static function without_key_segments( string $url ): ?string {
+		$origin = '';
+		if ( 1 === preg_match( '#^[a-z][a-z0-9+.\-]*://[^/]*#i', $url, $match ) ) {
+			$origin = $match[0];
+			$url    = substr( $url, strlen( $origin ) );
+		}
+		if ( self::contains_order_key( $origin ) ) {
+			return null;
 		}
 
-		return substr( $url, 0, $question ) . ( '' === $kept ? '' : '?' . $kept ) . $fragment;
+		$kept = array();
+		foreach ( explode( '/', $url ) as $segment ) {
+			if ( ! self::contains_order_key( $segment ) ) {
+				$kept[] = $segment;
+			}
+		}
+		$path = implode( '/', $kept );
+
+		return $origin . ( '' === $path && '' !== $origin && '' !== $url ? '/' : $path );
+	}
+
+	/**
+	 * Every string value of an array, at any depth, without its order key.
+	 *
+	 * A value holding an order key goes through strip(), and a value that
+	 * still holds one after that (a bare key, say a custom parameter captured
+	 * before `key` was reserved) is emptied. strip() reads the text after a
+	 * `?` as a query, so a free-text value such as "Where is my order?
+	 * wc_order_..." keeps only the part before the `?`. Values without a key
+	 * are kept exactly.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<mixed> $values Values, such as a webhook payload.
+	 *
+	 * @return array<mixed>
+	 */
+	public static function strip_values( array $values ): array {
+		array_walk_recursive(
+			$values,
+			static function ( &$value ) {
+				if ( ! is_string( $value ) || ! self::contains_order_key( $value ) ) {
+					return;
+				}
+				$value = self::strip( $value );
+				if ( self::contains_order_key( $value ) ) {
+					$value = '';
+				}
+			}
+		);
+
+		return $values;
 	}
 
 	/**
 	 * Whether a text holds a WooCommerce order key (`wc_order_`, any case).
+	 *
+	 * A site that filters the key's prefix is covered too (see prefixes()).
 	 *
 	 * The text is URL-decoded until it no longer changes, so a key inside a
 	 * URL encoded once, twice or more (`%253D`, `wc%255Forder_`) is found too.
@@ -102,9 +232,12 @@ class OrderKeyStripper {
 	 * @return bool
 	 */
 	public static function contains_order_key( string $text ): bool {
+		$prefixes = self::prefixes();
 		for ( $pass = 0; $pass < self::MAX_DECODE_PASSES; $pass++ ) {
-			if ( false !== stripos( $text, 'wc_order_' ) ) {
-				return true;
+			foreach ( $prefixes as $prefix ) {
+				if ( false !== stripos( $text, $prefix ) ) {
+					return true;
+				}
 			}
 			$decoded = urldecode( $text );
 			if ( $decoded === $text ) {

@@ -380,13 +380,9 @@ class ConversionWebhook {
 	 * An order key opens the guest order's thank-you and pay pages, so it
 	 * must not reach the receiver. The landing page (`lp`) of either touch,
 	 * the lead's `page_url` and any field or touch value can hold an
-	 * order-received, order-pay or download link; every string value holding
-	 * an order key goes through OrderKeyStripper::strip(), and a value that
-	 * still holds one after that (a bare key, say a custom parameter captured
-	 * before `key` was reserved) is emptied. strip() reads the text after a
-	 * `?` as a query, so a free-text field value such as "Where is my order?
-	 * wc_order_..." keeps only the part before the `?`. Values without a key
-	 * are kept exactly, so every preset shaped from the result is covered.
+	 * order-received, order-pay or download link; every string value goes
+	 * through OrderKeyStripper::strip_values(). Values without a key are kept
+	 * exactly, so every preset shaped from the result is covered.
 	 *
 	 * @since 1.1.0
 	 *
@@ -395,20 +391,7 @@ class ConversionWebhook {
 	 * @return array<string, mixed>
 	 */
 	private static function without_order_keys( array $payload ): array {
-		array_walk_recursive(
-			$payload,
-			static function ( &$value ) {
-				if ( ! is_string( $value ) || ! OrderKeyStripper::contains_order_key( $value ) ) {
-					return;
-				}
-				$value = OrderKeyStripper::strip( $value );
-				if ( OrderKeyStripper::contains_order_key( $value ) ) {
-					$value = '';
-				}
-			}
-		);
-
-		return $payload;
+		return OrderKeyStripper::strip_values( $payload );
 	}
 
 	/**

@@ -9,6 +9,7 @@
 
 namespace Utmatra\Services;
 
+use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\TrafficSource;
 
 defined( 'ABSPATH' ) || exit;
@@ -18,11 +19,77 @@ defined( 'ABSPATH' ) || exit;
  *
  * One query per breakdown (source, campaign, medium, device, channel,
  * landing page, platform, referrer, revenue by campaign), moved from
- * RestController::get_stats() with the SQL unchanged. Used by StatsService.
+ * RestController::get_stats() with the SQL unchanged. Landing pages lose
+ * WooCommerce order keys (see by_landing()). Used by StatsService.
  *
  * @since 1.1.0
  */
 class StatsBreakdowns {
+
+	/**
+	 * Top landing pages, without WooCommerce order keys.
+	 *
+	 * Passive incoming visits only (redirect-link rows store the outbound
+	 * destination, not a landing page). The query string is stripped so UTM
+	 * variants of one URL group into a single row. A label can still hold an
+	 * order key in a fragment or path segment; when one of the top labels
+	 * does, every label is fetched, stripped (see OrderKeyStripper::strip())
+	 * and labels made equal by it are merged before ranking, so the extra
+	 * work is only done when a key is shown.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $table       Escaped events table name.
+	 * @param string $click_where Prepared period WHERE clause limited to clicks.
+	 * @param int    $limit       Number of landing pages returned.
+	 *
+	 * @return array<int, array{label: string, count: string}>
+	 */
+	private static function by_landing( string $table, string $click_where, int $limit ): array {
+		global $wpdb;
+
+		$sql = "SELECT SUBSTRING_INDEX( destination, '?', 1 ) AS label, COUNT(*) AS count
+			 FROM {$table}
+			 WHERE {$click_where} AND link_id = 'incoming' AND destination != ''
+			 GROUP BY SUBSTRING_INDEX( destination, '?', 1 )
+			 ORDER BY count DESC";
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table/$click_where are built through esc_sql()/$wpdb->prepare(), $limit is an int
+		$rows = (array) $wpdb->get_results( $sql . ' LIMIT ' . $limit, ARRAY_A );
+
+		$has_key = false;
+		foreach ( $rows as $row ) {
+			$has_key = $has_key || OrderKeyStripper::contains_order_key( (string) $row['label'] );
+		}
+		if ( ! $has_key ) {
+			return $rows;
+		}
+
+		$counts = array();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same query as above, without the limit
+		foreach ( (array) $wpdb->get_results( $sql, ARRAY_A ) as $row ) {
+			$label = OrderKeyStripper::strip( (string) $row['label'] );
+			if ( '' !== $label ) {
+				$counts[ $label ] = ( $counts[ $label ] ?? 0 ) + (int) $row['count'];
+			}
+		}
+		// A stable sort keeps the query's order for equal counts.
+		uasort(
+			$counts,
+			static function ( $a, $b ) {
+				return $b <=> $a;
+			}
+		);
+
+		$merged = array();
+		foreach ( array_slice( $counts, 0, $limit, true ) as $label => $count ) {
+			$merged[] = array(
+				'label' => (string) $label,
+				'count' => (string) $count,
+			);
+		}
+
+		return $merged;
+	}
 
 	/**
 	 * Run every breakdown for a period.
@@ -108,20 +175,7 @@ class StatsBreakdowns {
 		);
 		// phpcs:enable
 
-		// Top landing pages — passive incoming visits only (redirect-link rows
-		// store the outbound destination, not a landing page). The query string
-		// is stripped so UTM variants of one URL group into a single row.
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$by_landing = $wpdb->get_results(
-			"SELECT SUBSTRING_INDEX( destination, '?', 1 ) AS label, COUNT(*) AS count
-			 FROM {$table}
-			 WHERE {$click_where} AND link_id = 'incoming' AND destination != ''
-			 GROUP BY SUBSTRING_INDEX( destination, '?', 1 )
-			 ORDER BY count DESC
-			 LIMIT 10",
-			ARRAY_A
-		);
-		// phpcs:enable
+		$by_landing = self::by_landing( $table, $click_where, 10 );
 
 		// Top referrers — grouped by the referrer's host so every path on a
 		// referring site collapses into one row; self-referrals (internal

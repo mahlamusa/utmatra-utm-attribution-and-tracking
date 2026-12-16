@@ -24,6 +24,7 @@
 
 namespace Utmatra\Insights;
 
+use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\Attribution;
 use Utmatra\Tracking\Tracker;
 
@@ -96,11 +97,11 @@ class Recorder {
 	 * sends its own webhook), the record also becomes a first-class
 	 * conversion: a `link_id = 'lead'` event row is inserted through
 	 * Tracker::record() and the `utmatra_lead_recorded` action fires after it,
-	 * carrying the record with its sanitised `page_url` so listeners see the
-	 * same value the row stored.
+	 * carrying the record with the sanitised `page_url` the row stored, less
+	 * any WooCommerce order key (see listener_record()).
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Accepts an optional `lead_id`, stored in the event meta.
+	 * @since 1.1.0 Accepts an optional `lead_id`, stored in the event meta; the action no longer receives WooCommerce order keys in `page_url` or `posted`.
 	 *
 	 * @param string               $integration Integration slug, e.g. 'contact-form-7', 'gravity-forms', 'ninja-forms', 'elementor', 'woocommerce'.
 	 * @param array<string, mixed> $record_data Record data. Expected keys: form_id (int|string), form_title (string), posted (array<string,string> attribution data — same shape TrafficSource::classify() expects), created_at (int, Unix timestamp), lead_id (optional int|string, the caller's own id for the submission; stored in the event meta), fields (optional array<string, string|array> submitted values keyed by label; never stored), is_lead (optional bool, default true), page_url (optional string; resolved from the referer when absent).
@@ -145,15 +146,39 @@ class Recorder {
 			 *
 			 * The record carries the cleaned submitted `fields` and the
 			 * sanitised `page_url` stored on the event row; the field values
-			 * are not stored anywhere by the plugin itself.
+			 * are not stored anywhere by the plugin itself. `page_url` and the
+			 * `posted` attribution values never hold a WooCommerce order key.
 			 *
 			 * @since 1.0.0
+			 * @since 1.1.0 `page_url` and `posted` no longer hold WooCommerce order keys.
 			 *
 			 * @param string               $integration Integration slug.
 			 * @param array<string, mixed> $record_data The record: form_id, form_title, posted, created_at, page_url and fields (always an array).
 			 */
-			do_action( 'utmatra_lead_recorded', $integration, $record_data );
+			do_action( 'utmatra_lead_recorded', $integration, self::listener_record( $record_data ) );
 		}
+	}
+
+	/**
+	 * The record handed to `utmatra_lead_recorded` listeners.
+	 *
+	 * A WooCommerce order key opens a guest order's thank-you and pay pages,
+	 * and a form on an order-received or order-pay page (or a landing page
+	 * carrying one) puts it in `page_url` or the `posted` attribution values,
+	 * so those lose it (see OrderKeyStripper::strip_values()). The submitted
+	 * `fields` are passed as the visitor typed them; the event row keeps the
+	 * page URL as stored.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param array<string, mixed> $record_data The record being recorded.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function listener_record( array $record_data ): array {
+		$urls = OrderKeyStripper::strip_values( array_intersect_key( $record_data, array_flip( array( 'page_url', 'posted' ) ) ) );
+
+		return array_merge( $record_data, $urls );
 	}
 
 	/**
