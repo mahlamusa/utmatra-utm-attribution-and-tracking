@@ -129,7 +129,8 @@ class SendTestWebhook implements AbilityDefinition {
 	 * Coerces the input to the schema types first: older Abilities API run
 	 * controllers pass query string values such as "false" through as strings.
 	 * A send refused because the user sent one a moment ago returns the 429
-	 * error and fires nothing.
+	 * error, and a saved URL WordPress refuses returns the 400 error; neither
+	 * fires anything.
 	 *
 	 * @since 1.1.0
 	 *
