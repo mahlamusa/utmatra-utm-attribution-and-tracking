@@ -59,7 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrade notes
 
-- On the first update from 1.0.0, every role that has the `manage_options` capability (not only Administrator) gets `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings`, so custom roles keep the Utmatra access they had. New installs, new multisite subsites and later updates grant these capabilities to Administrator only (to every role with `manage_options` on a site without an Administrator role), and capabilities you remove from a role other than Administrator are not added back. Users given `manage_options` directly rather than through a role are not carried over; grant them a capability or remap one with `utmatra_capability_map`.
+- On the first update from 1.0.0, every role that has the `manage_options` capability (not only Administrator) gets `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings`, so custom roles keep the Utmatra access they had. New installs, new multisite subsites and later updates grant these capabilities to Administrator only (to every role with `manage_options` on a site without an Administrator role), and capabilities you remove from a role other than Administrator are not added back while the site has an Administrator role. Users given `manage_options` directly rather than through a role are not carried over; grant them a capability or remap one with `utmatra_capability_map`.
 - A custom parameter named `key` is no longer tracked, added to link destinations or exported (its CSV column is gone). Choose another name under Settings → Tracking.
 
 ## [1.0.0] - 2026-10-23
