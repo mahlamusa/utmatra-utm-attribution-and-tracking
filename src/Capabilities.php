@@ -88,6 +88,11 @@ class Capabilities {
 	 * site owner removed from another role. Callers must run this before
 	 * Schema::install() so a fresh site is not mistaken for an upgrade.
 	 *
+	 * A site without an administrator role (renamed or removed) grants every
+	 * role holding `manage_options` instead, on every run, so someone can
+	 * still open Utmatra. If no role qualifies, nothing is granted and the
+	 * version stays unset so the next load retries.
+	 *
 	 * Core builds the current user's capabilities before `init`, so they
 	 * are rebuilt here too; otherwise a logged-in user would lack the new
 	 * tiers for the rest of the request that grants them.
@@ -97,19 +102,20 @@ class Capabilities {
 	 * @return void
 	 */
 	public static function register(): void {
-		$role = get_role( 'administrator' );
-		if ( ! $role ) {
-			// Nothing granted, so leave the version unset and retry next load.
-			return;
-		}
+		$admin = get_role( 'administrator' );
+		$roles = $admin ? array( $admin ) : array();
 
-		$roles = array( $role );
-		if ( false === get_option( self::VERSION_OPTION ) && Schema::is_installed() ) {
+		if ( ! $admin || ( false === get_option( self::VERSION_OPTION ) && Schema::is_installed() ) ) {
 			foreach ( wp_roles()->role_objects as $other ) {
 				if ( 'administrator' !== $other->name && ! empty( $other->capabilities['manage_options'] ) ) {
 					$roles[] = $other;
 				}
 			}
+		}
+
+		if ( ! $roles ) {
+			// Nothing granted, so leave the version unset and retry next load.
+			return;
 		}
 
 		foreach ( $roles as $grantee ) {
