@@ -477,7 +477,9 @@ class ConversionWebhook {
 	 * Does what send_test() does, but returns null when nothing went out:
 	 * no webhook URL is saved, no event is enabled, the HubSpot preset is
 	 * tested without form leads, the preset cannot shape the payload or
-	 * WordPress refuses the URL (see url_refused()).
+	 * WordPress refuses the URL (see url_refused()). A refused URL is
+	 * checked first, so its message is the last delivery detail whatever
+	 * else the test would refuse.
 	 *
 	 * @since 1.1.0
 	 *
@@ -487,6 +489,11 @@ class ConversionWebhook {
 	 * @return bool|null Whether the receiver accepted the payload, or null when no request was made.
 	 */
 	public static function run_test( string $preset = '', ?bool $leads = null ): ?bool {
+		if ( self::url_refused() ) {
+			self::record_result( false, self::refused_message() );
+			return null;
+		}
+
 		if ( ! in_array( $preset, self::PRESETS, true ) ) {
 			$preset = self::preset();
 		}
@@ -527,7 +534,7 @@ class ConversionWebhook {
 				return null;
 			}
 
-			return '' === self::url() ? null : self::deliver( $shaped, 'test' );
+			return self::deliver( $shaped, 'test' );
 		}
 
 		if ( ! $events['orders'] ) {
@@ -563,7 +570,7 @@ class ConversionWebhook {
 			return null;
 		}
 
-		return '' === self::url() ? null : self::deliver( $shaped, 'test' );
+		return self::deliver( $shaped, 'test' );
 	}
 
 	/**

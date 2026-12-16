@@ -143,6 +143,16 @@ return array(
 		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['http'] ) );
 	},
 
+	'a refused url wins over a test the settings would refuse' => static function () {
+		utmatra_test_notifications_webhook_url();
+		$GLOBALS['utmatra_test']['url_refused'] = true;
+
+		$result = NotificationsService::send_test_webhook( 'hubspot', false );
+		utmatra_assert_same( 'utmatra_webhook_url_refused', $result->code() );
+		utmatra_assert_same( ConversionWebhook::refused_message(), ConversionWebhook::last_delivery()['detail'] );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['transients'] );
+	},
+
 	'an email the mailer refused still starts the window'      => static function () {
 		$GLOBALS['utmatra_test']['mail_ok'] = false;
 		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_email()->data() );
