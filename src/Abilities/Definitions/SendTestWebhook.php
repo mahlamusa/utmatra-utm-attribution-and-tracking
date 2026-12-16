@@ -53,7 +53,7 @@ class SendTestWebhook implements AbilityDefinition {
 			'label'               => __( 'Send a test Utmatra webhook', 'utmatra-utm-attribution-and-tracking' ),
 			'description'         => sprintf(
 				/* translators: %d: seconds a user waits between two test sends. */
-				__( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload. A user can send it once every %d seconds; a test refused before anything was sent does not count.', 'utmatra-utm-attribution-and-tracking' ),
+				__( 'Sends a test payload to the saved conversion webhook URL now. preset and leads override the saved webhook preset and form lead toggle for this test only. Requires a user who can manage Utmatra settings to allow AI agents to change settings. Returns sent: false when no webhook URL is saved, no event is enabled, the hubspot preset is tested without form leads or the receiver did not accept the payload. Returns the utmatra_webhook_url_refused error when WordPress refuses the saved URL because its host is internal (see the http_request_host_is_external filter). A user can send it once every %d seconds; a test refused before anything was sent does not count.', 'utmatra-utm-attribution-and-tracking' ),
 				NotificationsService::TEST_SEND_INTERVAL
 			),
 			'input_schema'        => self::input_schema(),
@@ -129,13 +129,14 @@ class SendTestWebhook implements AbilityDefinition {
 	 * Coerces the input to the schema types first: older Abilities API run
 	 * controllers pass query string values such as "false" through as strings.
 	 * A send refused because the user sent one a moment ago returns the 429
-	 * error and fires nothing.
+	 * error, and a saved URL WordPress refuses returns the 400 error; neither
+	 * fires anything.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param array<string, mixed> $input Validated input.
 	 *
-	 * @return array{sent: bool}|WP_Error The result, or the 429 `utmatra_test_send_throttled` error.
+	 * @return array{sent: bool}|WP_Error The result, the 400 `utmatra_webhook_url_refused` error, or the 429 `utmatra_test_send_throttled` error.
 	 */
 	public static function execute( $input = array() ) {
 		$input  = rest_sanitize_value_from_schema( (array) $input, self::input_schema(), 'input' );

@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * ConversionWebhook
  *
  * @since 1.0.0
- * @since 1.1.0 Removes WooCommerce order keys from the order and lead payloads, and adds run_test() to tell a refused test from a failed delivery.
+ * @since 1.1.0 Removes WooCommerce order keys from the order and lead payloads, and adds run_test() to tell a refused test from a failed delivery; sends with wp_safe_remote_post() and refuses internal webhook hosts.
  */
 class ConversionWebhook {
 
@@ -195,21 +195,31 @@ class ConversionWebhook {
 	 * response includes a short excerpt of the receiver's body so HubSpot's
 	 * validation errors are readable under "Last delivery".
 	 *
+	 * Sends with wp_safe_remote_post(), so WordPress refuses internal hosts
+	 * and redirects to them. A URL WordPress would refuse is not sent at all
+	 * and records refused_message() as the last delivery detail.
+	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Sends with wp_safe_remote_post(), refuses internal hosts with a clear last delivery detail, and returns null when nothing was sent.
 	 * @param array<string, mixed> $payload Shaped payload.
 	 * @param string               $event   Generic event name: 'conversion', 'lead' or 'test'.
-	 * @return bool Whether the request was sent and received a 2xx response.
+	 * @return bool|null Whether the request was sent and received a 2xx response, or null when no URL is saved or the URL is refused.
 	 */
-	private static function deliver( array $payload, string $event ): bool {
+	private static function deliver( array $payload, string $event ): ?bool {
 		$url = self::url();
 		if ( '' === $url ) {
-			return false;
+			return null;
+		}
+
+		if ( self::url_refused() ) {
+			self::record_result( false, self::refused_message() );
+			return null;
 		}
 
 		$body      = (string) wp_json_encode( $payload );
 		$signature = hash_hmac( 'sha256', $body, self::secret() );
 
-		$response = wp_remote_post(
+		$response = wp_safe_remote_post(
 			$url,
 			array(
 				'timeout' => self::TIMEOUT,
@@ -245,6 +255,35 @@ class ConversionWebhook {
 	}
 
 	/**
+	 * Whether WordPress refuses to send to the saved webhook URL.
+	 *
+	 * WordPress sends with wp_safe_remote_post() only to a URL that
+	 * wp_http_validate_url() accepts: a host that resolves to a public
+	 * address (unless the `http_request_host_is_external` filter allows it)
+	 * on port 80, 443 or 8080 (see the `http_allowed_safe_ports` filter).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return bool True when a URL is saved and WordPress would refuse it.
+	 */
+	public static function url_refused(): bool {
+		$url = self::url();
+
+		return '' !== $url && ! wp_http_validate_url( $url );
+	}
+
+	/**
+	 * The message shown when WordPress refuses the saved webhook URL.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return string
+	 */
+	public static function refused_message(): string {
+		return __( 'WordPress refused the webhook URL: the host is internal or unresolvable, or the port is not 80, 443 or 8080. See the http_request_host_is_external filter.', 'utmatra-utm-attribution-and-tracking' );
+	}
+
+	/**
 	 * Store the outcome of the most recent delivery attempt.
 	 *
 	 * @since 1.0.0
@@ -274,7 +313,7 @@ class ConversionWebhook {
 	 * without_order_keys()).
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Removes WooCommerce order keys from the payload.
+	 * @since 1.1.0 Removes WooCommerce order keys from the payload, and sends nothing to a URL WordPress refuses.
 	 * @param int                  $order_id Order ID.
 	 * @param float                $total    Order total.
 	 * @param string               $currency Order currency code.
@@ -309,7 +348,7 @@ class ConversionWebhook {
 			return false;
 		}
 
-		return self::deliver( $shaped, 'conversion' );
+		return true === self::deliver( $shaped, 'conversion' );
 	}
 
 	/**
@@ -320,6 +359,7 @@ class ConversionWebhook {
 	 * no URL is configured.
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Sends nothing to a URL WordPress refuses.
 	 * @param string               $integration Integration slug, e.g. 'contact-form-7'.
 	 * @param array<string, mixed> $record     The recorded lead (form_id, form_title, posted, created_at, page_url, fields).
 	 * @return bool
@@ -334,7 +374,7 @@ class ConversionWebhook {
 			return false;
 		}
 
-		return self::deliver( $shaped, 'lead' );
+		return true === self::deliver( $shaped, 'lead' );
 	}
 
 	/**
@@ -419,7 +459,10 @@ class ConversionWebhook {
 	 *
 	 * Does what send_test() does, but returns null when nothing went out:
 	 * no webhook URL is saved, no event is enabled, the HubSpot preset is
-	 * tested without form leads or the preset cannot shape the payload.
+	 * tested without form leads, the preset cannot shape the payload or
+	 * WordPress refuses the URL (see url_refused()). A refused URL is
+	 * checked first, so its message is the last delivery detail whatever
+	 * else the test would refuse.
 	 *
 	 * @since 1.1.0
 	 *
@@ -429,6 +472,11 @@ class ConversionWebhook {
 	 * @return bool|null Whether the receiver accepted the payload, or null when no request was made.
 	 */
 	public static function run_test( string $preset = '', ?bool $leads = null ): ?bool {
+		if ( self::url_refused() ) {
+			self::record_result( false, self::refused_message() );
+			return null;
+		}
+
 		if ( ! in_array( $preset, self::PRESETS, true ) ) {
 			$preset = self::preset();
 		}
@@ -469,7 +517,7 @@ class ConversionWebhook {
 				return null;
 			}
 
-			return '' === self::url() ? null : self::deliver( $shaped, 'test' );
+			return self::deliver( $shaped, 'test' );
 		}
 
 		if ( ! $events['orders'] ) {
@@ -505,7 +553,7 @@ class ConversionWebhook {
 			return null;
 		}
 
-		return '' === self::url() ? null : self::deliver( $shaped, 'test' );
+		return self::deliver( $shaped, 'test' );
 	}
 
 	/**
