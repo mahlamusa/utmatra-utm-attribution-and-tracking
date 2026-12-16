@@ -89,10 +89,11 @@ class NotificationsController {
 	 * before relying on it for real events. The optional `preset` and
 	 * `leads` args forward the live settings-form values so a preset can be
 	 * tested before it is saved. No-ops (returns sent:false) when no URL is
-	 * configured or no event is enabled.
+	 * configured or no event is enabled. Answers 400 with a message when
+	 * WordPress refuses the saved URL (an internal host).
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService and answers 429 when the user sent a test webhook a moment ago.
+	 * @since 1.1.0 Moved from RestController; delegates to NotificationsService, answers 429 when the user sent a test webhook a moment ago and 400 when WordPress refuses the saved URL.
 	 *
 	 * @param WP_REST_Request $request REST request.
 	 *
