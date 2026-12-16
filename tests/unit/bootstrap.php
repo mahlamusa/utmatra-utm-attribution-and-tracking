@@ -41,6 +41,7 @@ function utmatra_test_reset(): void {
 		'role_caps_seen'      => array(),
 		'lock_var'   => '1',
 		'cache_deleted' => array(),
+		'rewrite_rules' => array(),
 		'roles'      => array(
 			'administrator' => array( 'manage_options' => true ),
 			'editor'        => array( 'edit_posts' => true ),
@@ -66,6 +67,23 @@ function utmatra_test_reset_order_key_prefixes(): void {
 	} )->bindTo( null, OrderKeyStripper::class )();
 }
 utmatra_test_reset();
+
+if ( ! function_exists( 'add_rewrite_rule' ) ) {
+	/**
+	 * Stub of add_rewrite_rule(): records the rule.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $regex    Rule regex.
+	 * @param string $query    Query string it maps to.
+	 * @param string $after    Ignored.
+	 *
+	 * @return void
+	 */
+	function add_rewrite_rule( $regex, $query, $after = 'bottom' ) {
+		$GLOBALS['utmatra_test']['rewrite_rules'][ $regex ] = $query;
+	}
+}
 
 /**
  * Stub of add_filter().
@@ -359,8 +377,9 @@ if ( ! function_exists( 'sanitize_key' ) ) {
 if ( ! function_exists( 'sanitize_title' ) ) {
 	/**
 	 * Stub of sanitize_title(): lowercases, percent-encodes non-ASCII bytes
-	 * the way utf8_uri_encode() does, dashes everything else and collapses
-	 * dash runs.
+	 * and cuts the result at 200 characters, never inside a character, the
+	 * way utf8_uri_encode() does, dashes everything else and collapses dash
+	 * runs.
 	 *
 	 * @since 1.1.0
 	 *
@@ -369,14 +388,15 @@ if ( ! function_exists( 'sanitize_title' ) ) {
 	 * @return string
 	 */
 	function sanitize_title( $title ) {
-		$title = strtolower( trim( (string) $title ) );
-		$title = (string) preg_replace_callback(
-			'/[\x80-\xff]/',
-			static function ( $byte ) {
-				return '%' . bin2hex( $byte[0] );
-			},
-			$title
-		);
+		$encoded = '';
+		foreach ( mb_str_split( strtolower( trim( (string) $title ) ) ) as $char ) {
+			$char = strlen( $char ) > 1 ? '%' . implode( '%', str_split( bin2hex( $char ), 2 ) ) : $char;
+			if ( strlen( $encoded . $char ) > 200 ) {
+				break;
+			}
+			$encoded .= $char;
+		}
+		$title = $encoded;
 		$title = (string) preg_replace( '/[^%a-z0-9_\-]+/', '-', $title );
 		$title = (string) preg_replace( '/-+/', '-', $title );
 		return trim( $title, '-' );
@@ -1394,6 +1414,7 @@ $utmatra_src = dirname( __DIR__, 2 ) . '/src/';
 require_once $utmatra_src . 'Tracking/Attribution.php';
 require_once $utmatra_src . 'Tracking/Tracker.php';
 require_once $utmatra_src . 'Tracking/LinkManager.php';
+require_once $utmatra_src . 'Tracking/Rewrites.php';
 require_once $utmatra_src . 'Reports/ConversionWebhook.php';
 require_once $utmatra_src . 'Insights/LeadAction.php';
 require_once $utmatra_src . 'Capabilities.php';

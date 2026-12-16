@@ -83,7 +83,7 @@ class PresetsService {
 	 * from its name, so re-saving the same name replaces it.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result, runs under the presets option lock, restricts the id to `[a-z0-9_-]`, encodes non-ASCII names so they never share an id with an ASCII name, and moves presets stored under older ids to their name's id.
+	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result, runs under the presets option lock, restricts the id to `[a-z0-9_-]`, encodes non-ASCII names so they never share an id with an ASCII name, gives a long name cut in its id a hash suffix so it never shares an id with another name, and moves presets stored under older ids to their name's id.
 	 *
 	 * @param array<string, mixed> $input Keys `name`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`.
 	 *
@@ -127,6 +127,14 @@ class PresetsService {
 	 * runs), so a non-ASCII name can never get the same id as an ASCII name
 	 * such as the hex string it encodes to.
 	 *
+	 * sanitize_title() cuts the URL-encoded name at 200 characters (about 23
+	 * Japanese characters), so two long names with the same start would get
+	 * the same id and replace each other. A name that reaches the cut gets
+	 * `_` and the first 8 hex characters of the MD5 of its lowercased name
+	 * appended, so it keeps an id of its own; re-saving the same name gives
+	 * the same id. A name is treated as cut when adding a character to it
+	 * leaves sanitize_title() unchanged, which checks against core's own cut.
+	 *
 	 * @since 1.1.0
 	 *
 	 * @param string $name Preset name.
@@ -134,7 +142,12 @@ class PresetsService {
 	 * @return string The preset id, or an empty string when the name has no usable characters.
 	 */
 	private static function id_for( string $name ): string {
-		return sanitize_key( str_replace( '%', '--', sanitize_title( $name ) ) );
+		$title = sanitize_title( $name );
+		if ( '' !== $title && sanitize_title( $name . 'z' ) === $title ) {
+			$title .= '_' . substr( md5( mb_strtolower( $name ) ), 0, 8 );
+		}
+
+		return sanitize_key( str_replace( '%', '--', $title ) );
 	}
 
 	/**

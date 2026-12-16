@@ -146,4 +146,46 @@ return array(
 		}
 		utmatra_assert_same( array(), get_option( 'utmatra_presets' ) );
 	},
+
+	'a name cut in its id gets a hash suffix; shorter names keep their id' => static function () {
+		$short = PresetsService::create( array( 'name' => str_repeat( 'あ', 22 ) ) )->data()['id'];
+		$long  = PresetsService::create( array( 'name' => str_repeat( 'あ', 23 ) ) )->data()['id'];
+
+		utmatra_assert_same( str_replace( '%', '--', sanitize_title( str_repeat( 'あ', 22 ) ) ), $short );
+		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+_[0-9a-f]{8}$/', $long ) );
+		utmatra_assert_same( str_repeat( 'a', 199 ), PresetsService::create( array( 'name' => str_repeat( 'a', 199 ) ) )->data()['id'] );
+		utmatra_assert_same( str_repeat( 'a', 200 ) . '_' . substr( md5( str_repeat( 'a', 200 ) ), 0, 8 ), PresetsService::create( array( 'name' => str_repeat( 'a', 200 ) ) )->data()['id'] );
+	},
+
+	'two long names sharing a start keep separate presets'        => static function () {
+		$prefix = str_repeat( 'あ', 25 );
+		$first  = PresetsService::create( array( 'name' => $prefix . 'A', 'utm_source' => 'a' ) )->data()['id'];
+		$second = PresetsService::create( array( 'name' => $prefix . 'B', 'utm_source' => 'b' ) )->data()['id'];
+
+		utmatra_assert_true( $first !== $second );
+		utmatra_assert_same( array( 'a', 'b' ), array_column( PresetsService::all(), 'utm_source' ) );
+		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+$/', $first ) );
+	},
+
+	'an existing long-named preset still lists, re-saves and deletes' => static function () {
+		$name                               = str_repeat( 'あ', 25 );
+		$GLOBALS['utmatra_test']['options'] = array(
+			'utmatra_presets' => array(
+				sanitize_title( $name ) => array(
+					'name'       => $name,
+					'utm_source' => 'old',
+				),
+			),
+		);
+
+		$listed = PresetsService::all();
+		utmatra_assert_same( array( $name ), array_column( $listed, 'name' ) );
+
+		$saved = PresetsService::create( array( 'name' => $name, 'utm_source' => 'new' ) );
+		utmatra_assert_same( $listed[0]['id'], $saved->data()['id'] );
+		utmatra_assert_same( array( 'new' ), array_column( PresetsService::all(), 'utm_source' ) );
+
+		utmatra_assert_true( PresetsService::delete( $listed[0]['id'] )->is_ok() );
+		utmatra_assert_same( array(), PresetsService::all() );
+	},
 );
