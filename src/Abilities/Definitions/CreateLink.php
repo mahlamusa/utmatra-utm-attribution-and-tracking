@@ -49,7 +49,10 @@ class CreateLink implements AbilityDefinition {
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'properties'           => array(
-					'id' => array( 'maxLength' => 64 ) + LinkAbilities::id_input( __( 'Link slug of up to 64 lowercase letters, numbers, dashes and underscores; derived from the label when omitted.', 'utmatra-utm-attribution-and-tracking' ) ),
+					'id' => array(
+						'type'        => 'string',
+						'description' => __( 'Link slug; derived from the label when omitted.', 'utmatra-utm-attribution-and-tracking' ),
+					),
 				) + LinkAbilities::link_fields_input(),
 				'required'             => array( 'destination' ),
 				'additionalProperties' => false,

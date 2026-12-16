@@ -76,21 +76,11 @@ return array(
 		utmatra_assert_same( array(), get_option( 'utmatra_links' ) );
 	},
 
-	'an explicit slug with characters the redirect cannot match is rejected' => static function () {
-		foreach ( array( 'Spring', 'spring sale', 'spring.sale', 'früh', 'spring/sale', "spring\n", str_repeat( 'x', 65 ) ) as $slug ) {
-			$result = LinksService::create( array( 'id' => $slug, 'destination' => 'https://example.com/' ) );
-
-			utmatra_assert_same( 400, $result->status() );
-			utmatra_assert_same( 'utmatra_invalid_slug', $result->code() );
-		}
-		utmatra_assert_same( null, get_option( 'utmatra_links', null ) );
-	},
-
-	'every accepted slug matches the /go/ rewrite rule' => static function () {
+	'every slug the validator saves matches the /go/ rewrite rule' => static function () {
 		Rewrites::add_rules();
 		$rule = '#' . array_key_first( $GLOBALS['utmatra_test']['rewrite_rules'] ) . '#';
 
-		foreach ( array( array( 'id' => '-' ), array( 'id' => 'a_b-1' ), array( 'id' => str_repeat( 'x', 64 ) ), array( 'label' => str_repeat( 'Long label ', 10 ) ), array( 'label' => '日本語 Ünï Campaign!' ) ) as $slug_input ) {
+		foreach ( array( array( 'id' => '-' ), array( 'id' => 'Explicit_ID' ), array( 'id' => 'spring sale!' ), array( 'id' => str_repeat( 'x', 80 ) ), array( 'label' => str_repeat( 'Long label ', 10 ) ), array( 'label' => '日本語 Ünï Campaign!' ) ) as $slug_input ) {
 			$result = LinksService::create( $slug_input + array( 'destination' => 'https://example.com/' ) );
 
 			utmatra_assert_same( 201, $result->status() );

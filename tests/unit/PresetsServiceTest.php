@@ -147,44 +147,44 @@ return array(
 		utmatra_assert_same( array(), get_option( 'utmatra_presets' ) );
 	},
 
-	'a name whose id would be cut is rejected and stores nothing' => static function () {
-		$result = PresetsService::create( array( 'name' => str_repeat( 'あ', 23 ) ) );
+	'a name cut in its id gets a hash suffix; shorter names keep their id' => static function () {
+		$short = PresetsService::create( array( 'name' => str_repeat( 'あ', 22 ) ) )->data()['id'];
+		$long  = PresetsService::create( array( 'name' => str_repeat( 'あ', 23 ) ) )->data()['id'];
 
-		utmatra_assert_same( 400, $result->status() );
-		utmatra_assert_same( 'utmatra_preset_name_too_long', $result->code() );
-		utmatra_assert_same( null, get_option( 'utmatra_presets', null ) );
+		utmatra_assert_same( str_replace( '%', '--', sanitize_title( str_repeat( 'あ', 22 ) ) ), $short );
+		utmatra_assert_same( 1, preg_match( '/^[a-z0-9_-]+_[0-9a-f]{8}$/', $long ) );
+		utmatra_assert_same( str_repeat( 'a', 199 ), PresetsService::create( array( 'name' => str_repeat( 'a', 199 ) ) )->data()['id'] );
+		utmatra_assert_same( str_repeat( 'a', 200 ) . '_' . substr( md5( str_repeat( 'a', 200 ) ), 0, 8 ), PresetsService::create( array( 'name' => str_repeat( 'a', 200 ) ) )->data()['id'] );
 	},
 
-	'names up to the cut are accepted, ASCII and Japanese'        => static function () {
-		utmatra_assert_same( 201, PresetsService::create( array( 'name' => str_repeat( 'あ', 22 ) ) )->status() );
-		utmatra_assert_same( 201, PresetsService::create( array( 'name' => str_repeat( 'a', 199 ) ) )->status() );
-		utmatra_assert_same( 400, PresetsService::create( array( 'name' => str_repeat( 'a', 200 ) ) )->status() );
-	},
-
-	'two long names sharing a start no longer replace each other' => static function () {
+	'two long names sharing a start keep separate presets'        => static function () {
 		$prefix = str_repeat( 'あ', 25 );
-		$first  = PresetsService::create( array( 'name' => $prefix . 'A' ) );
-		$second = PresetsService::create( array( 'name' => $prefix . 'B' ) );
+		$first  = PresetsService::create( array( 'name' => $prefix . 'A', 'utm_source' => 'a' ) )->data()['id'];
+		$second = PresetsService::create( array( 'name' => $prefix . 'B', 'utm_source' => 'b' ) )->data()['id'];
 
-		utmatra_assert_same( 400, $first->status() );
-		utmatra_assert_same( 400, $second->status() );
+		utmatra_assert_true( $first !== $second );
+		utmatra_assert_same( array( 'a', 'b' ), array_column( PresetsService::all(), 'utm_source' ) );
+		utmatra_assert_true( 1 === preg_match( '/^[a-z0-9_-]+$/', $first ) );
 	},
 
 	'an existing long-named preset still lists, re-saves and deletes' => static function () {
 		$name                               = str_repeat( 'あ', 25 );
 		$GLOBALS['utmatra_test']['options'] = array(
-			'utmatra_presets' => array( 'legacy-key' => array( 'name' => $name, 'utm_source' => 'old' ) ),
+			'utmatra_presets' => array(
+				sanitize_title( $name ) => array(
+					'name'       => $name,
+					'utm_source' => 'old',
+				),
+			),
 		);
 
 		$listed = PresetsService::all();
 		utmatra_assert_same( array( $name ), array_column( $listed, 'name' ) );
 
 		$saved = PresetsService::create( array( 'name' => $name, 'utm_source' => 'new' ) );
-		utmatra_assert_same( 201, $saved->status() );
 		utmatra_assert_same( $listed[0]['id'], $saved->data()['id'] );
 		utmatra_assert_same( array( 'new' ), array_column( PresetsService::all(), 'utm_source' ) );
 
-		utmatra_assert_same( 400, PresetsService::create( array( 'name' => $name . 'B' ) )->status() );
 		utmatra_assert_true( PresetsService::delete( $listed[0]['id'] )->is_ok() );
 		utmatra_assert_same( array(), PresetsService::all() );
 	},
