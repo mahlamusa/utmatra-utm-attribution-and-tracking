@@ -11,6 +11,8 @@
  * @package Utmatra\Tests
  */
 
+use Utmatra\Services\Support\OrderKeyStripper;
+
 define( 'ABSPATH', __DIR__ . '/' );
 
 /**
@@ -25,6 +27,7 @@ function utmatra_test_reset(): void {
 		'options'    => array(),
 		'caps'       => array(),
 		'filters'    => array(),
+		'applied'    => array(),
 		'actions'    => array(),
 		'categories' => array(),
 		'abilities'  => array(),
@@ -44,6 +47,24 @@ function utmatra_test_reset(): void {
 			'editor'        => array( 'edit_posts' => true ),
 		),
 	);
+	utmatra_test_reset_order_key_prefixes();
+}
+
+/**
+ * Forget the order key prefixes OrderKeyStripper worked out, so each test
+ * reads the order key filter afresh.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function utmatra_test_reset_order_key_prefixes(): void {
+	if ( ! class_exists( OrderKeyStripper::class, false ) ) {
+		return;
+	}
+	( static function () {
+		self::$prefixes = null;
+	} )->bindTo( null, OrderKeyStripper::class )();
 }
 utmatra_test_reset();
 
@@ -99,6 +120,19 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
 }
 
 /**
+ * Stub of has_filter(); whether a callback is hooked.
+ *
+ * @since 1.1.0
+ *
+ * @param string $hook Hook name.
+ *
+ * @return bool
+ */
+function has_filter( $hook ) {
+	return ! empty( $GLOBALS['utmatra_test']['filters'][ $hook ] );
+}
+
+/**
  * Stub of apply_filters().
  *
  * @since 1.1.0
@@ -110,6 +144,7 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
  * @return mixed
  */
 function apply_filters( $hook, $value, ...$args ) {
+	$GLOBALS['utmatra_test']['applied'][] = $hook;
 	foreach ( $GLOBALS['utmatra_test']['filters'][ $hook ] ?? array() as $callback ) {
 		$value = $callback( $value, ...$args );
 	}

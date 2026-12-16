@@ -209,10 +209,10 @@ class EventsService {
 	 * response encodes `{}` and never `[]`. `ip_hash` and `user_agent` are
 	 * never selected (see EVENT_COLUMNS). The WooCommerce order key is
 	 * removed from the destination and referrer (see public_destination()
-	 * and OrderKeyStripper::strip()), and a custom parameter value holding
-	 * one is left out (see public_custom()).
+	 * and OrderKeyStripper::strip()), and a custom parameter or meta value
+	 * holding one is left out (see without_order_key_values()).
 	 *
-	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination, the referrer and the custom parameter values.
+	 * @since 1.1.0 Moved from RestController::format_event(); strips the WooCommerce order key from the destination, the referrer, the custom parameter values and the meta values.
 	 *
 	 * @param array<string, mixed> $row Event row (ARRAY_A).
 	 *
@@ -246,8 +246,8 @@ class EventsService {
 			'order_total'   => ( isset( $row['order_total'] ) && null !== $row['order_total'] && '' !== $row['order_total'] ) ? (float) $row['order_total'] : null,
 			'device'        => (string) ( $row['device'] ?? '' ),
 			'channel'       => (string) ( $row['channel'] ?? '' ),
-			'custom'        => ( $custom instanceof stdClass ) ? self::public_custom( $custom ) : new stdClass(),
-			'meta'          => ( $meta instanceof stdClass ) ? $meta : new stdClass(),
+			'custom'        => ( $custom instanceof stdClass ) ? self::without_order_key_values( $custom ) : new stdClass(),
+			'meta'          => ( $meta instanceof stdClass ) ? self::without_order_key_values( $meta ) : new stdClass(),
 			'kind'          => self::event_kind( $row ),
 		);
 	}
@@ -272,26 +272,29 @@ class EventsService {
 	}
 
 	/**
-	 * An event's custom parameter values without the ones holding an order key.
+	 * An event's custom parameter or meta values without the ones holding an order key.
 	 *
 	 * Before `key` and `order` were reserved names, a site could track `key`
 	 * as a custom parameter, and rows captured on an order-received or
-	 * order-pay page then store the WooCommerce order key as its value. Such
-	 * a value is left out; every other value is returned as stored.
+	 * order-pay page then store the WooCommerce order key as its value; any
+	 * code writing events through Tracker::record() can put one in the meta.
+	 * Such a value is left out (an array or object value when any part of it
+	 * holds a key); every other value is returned as stored.
 	 *
 	 * @since 1.1.0
 	 *
-	 * @param stdClass $custom Decoded `custom` column.
+	 * @param stdClass $values Decoded `custom` or `meta` column.
 	 *
 	 * @return stdClass
 	 */
-	private static function public_custom( stdClass $custom ): stdClass {
-		foreach ( get_object_vars( $custom ) as $name => $value ) {
-			if ( is_string( $value ) && OrderKeyStripper::contains_order_key( $value ) ) {
-				unset( $custom->$name );
+	private static function without_order_key_values( stdClass $values ): stdClass {
+		foreach ( get_object_vars( $values ) as $name => $value ) {
+			$text = is_array( $value ) || is_object( $value ) ? (string) wp_json_encode( $value ) : (string) $value;
+			if ( OrderKeyStripper::contains_order_key( $text ) ) {
+				unset( $values->$name );
 			}
 		}
 
-		return $custom;
+		return $values;
 	}
 }

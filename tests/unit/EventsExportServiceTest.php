@@ -44,6 +44,25 @@ return array(
 		utmatra_assert_same( 'https://example.test/?a=1', $rows[0]['referrer'] );
 	},
 
+	'export writes a list custom value as json and blanks one holding an order key' => static function () {
+		$GLOBALS['utmatra_test']['options']['utmatra_custom_params'] = array( 'promo' );
+		$GLOBALS['utmatra_test']['db_rows']                          = array(
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":["a","wc_order_abc"]}',
+			),
+			array(
+				'link_id' => 'spring',
+				'custom'  => '{"promo":{"code":"SAVE10"}}',
+			),
+		);
+
+		$rows = EventsExportService::export( array(), 10 );
+
+		utmatra_assert_same( '', $rows[0]['promo'] );
+		utmatra_assert_same( '{"code":"SAVE10"}', $rows[1]['promo'] );
+	},
+
 	'sample counts the matches only when full'           => static function () {
 		$GLOBALS['utmatra_test']['db_rows'] = array( array( 'link_id' => 'a' ) );
 		$GLOBALS['utmatra_test']['db_var']  = '4';
