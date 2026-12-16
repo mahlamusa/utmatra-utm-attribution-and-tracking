@@ -8,6 +8,7 @@
  */
 
 use Utmatra\Services\LinksService;
+use Utmatra\Tracking\Rewrites;
 
 return array(
 	'creating the same slug twice returns 201 then 409' => static function () {
@@ -73,5 +74,32 @@ return array(
 
 		utmatra_assert_same( array( 'deleted' => true ), LinksService::delete( 'spring' )->data() );
 		utmatra_assert_same( array(), get_option( 'utmatra_links' ) );
+	},
+
+	'every slug the validator saves matches the /go/ rewrite rule' => static function () {
+		Rewrites::add_rules();
+		$rule = '#' . array_key_first( $GLOBALS['utmatra_test']['rewrite_rules'] ) . '#';
+
+		foreach ( array( array( 'id' => '-' ), array( 'id' => 'Explicit_ID' ), array( 'id' => 'spring sale!' ), array( 'id' => str_repeat( 'x', 80 ) ), array( 'label' => str_repeat( 'Long label ', 10 ) ), array( 'label' => '日本語 Ünï Campaign!' ) ) as $slug_input ) {
+			$result = LinksService::create( $slug_input + array( 'destination' => 'https://example.com/' ) );
+
+			utmatra_assert_same( 201, $result->status() );
+			utmatra_assert_same( 1, preg_match( $rule, 'go/' . $result->data()['id'] . '/' ) );
+		}
+	},
+
+	'an existing link with a slug longer than the validator allows stays editable' => static function () {
+		$slug                                                = str_repeat( 'y', 70 );
+		$GLOBALS['utmatra_test']['options']['utmatra_links'] = array(
+			$slug => array(
+				'label'       => 'Legacy',
+				'destination' => 'https://example.com/',
+			),
+		);
+
+		$result = LinksService::update( $slug, array( 'destination' => 'https://example.com/new' ) );
+
+		utmatra_assert_same( 200, $result->status() );
+		utmatra_assert_same( array( $slug ), array_keys( get_option( 'utmatra_links' ) ) );
 	},
 );
