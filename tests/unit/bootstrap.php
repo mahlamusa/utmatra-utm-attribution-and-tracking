@@ -1099,7 +1099,20 @@ function wp_json_encode( $data, $flags = 0 ) {
 }
 
 /**
- * Stub of wp_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
+ * Stub of wp_http_validate_url(); refuses the URL while the `url_refused` test state is true.
+ *
+ * @since 1.1.0
+ *
+ * @param string $url URL.
+ *
+ * @return string|false
+ */
+function wp_http_validate_url( $url ) {
+	return empty( $GLOBALS['utmatra_test']['url_refused'] ) ? $url : false;
+}
+
+/**
+ * Stub of wp_safe_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
  *
  * @since 1.1.0
  *
@@ -1108,7 +1121,7 @@ function wp_json_encode( $data, $flags = 0 ) {
  *
  * @return array<string, mixed>
  */
-function wp_remote_post( $url, $args = array() ) {
+function wp_safe_remote_post( $url, $args = array() ) {
 	$GLOBALS['utmatra_test']['http'][] = array(
 		'url'  => $url,
 		'args' => $args,
@@ -1221,6 +1234,147 @@ function is_ssl() {
 	return true;
 }
 
+// Escaping and template stubs so the dashboard view can be rendered.
+define( 'UTMATRA_URL', 'https://example.com/wp-content/plugins/utmatra-utm-attribution-and-tracking/' );
+
+/**
+ * Stub of esc_html().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text Text.
+ *
+ * @return string
+ */
+function esc_html( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES );
+}
+
+/**
+ * Stub of esc_attr().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text Text.
+ *
+ * @return string
+ */
+function esc_attr( $text ) {
+	return htmlspecialchars( (string) $text, ENT_QUOTES );
+}
+
+/**
+ * Stub of esc_html__().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text   Text.
+ * @param string $domain Text domain.
+ *
+ * @return string
+ */
+function esc_html__( $text, $domain = 'default' ) {
+	return esc_html( __( $text, $domain ) );
+}
+
+/**
+ * Stub of esc_html_e().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text   Text.
+ * @param string $domain Text domain.
+ *
+ * @return void
+ */
+function esc_html_e( $text, $domain = 'default' ) {
+	echo esc_html__( $text, $domain ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the stub above.
+}
+
+/**
+ * Stub of esc_attr_e().
+ *
+ * @since 1.1.0
+ *
+ * @param string $text   Text.
+ * @param string $domain Text domain.
+ *
+ * @return void
+ */
+function esc_attr_e( $text, $domain = 'default' ) {
+	echo esc_attr( __( $text, $domain ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the stub above.
+}
+
+/**
+ * Stub of esc_url().
+ *
+ * @since 1.1.0
+ *
+ * @param string $url URL.
+ *
+ * @return string
+ */
+function esc_url( $url ) {
+	return esc_attr( $url );
+}
+
+/**
+ * Stub of wp_kses(); returns the content unchanged.
+ *
+ * @since 1.1.0
+ *
+ * @param string $content Content.
+ * @param mixed  $allowed Ignored.
+ *
+ * @return string
+ */
+function wp_kses( $content, $allowed ) {
+	return $content;
+}
+
+/**
+ * Stub of admin_url().
+ *
+ * @since 1.1.0
+ *
+ * @param string $path Path.
+ *
+ * @return string
+ */
+function admin_url( $path = '' ) {
+	return 'https://example.com/wp-admin/' . ltrim( $path, '/' );
+}
+
+/**
+ * Stub of disabled().
+ *
+ * @since 1.1.0
+ *
+ * @param mixed $disabled Whether to print the attribute.
+ *
+ * @return string
+ */
+function disabled( $disabled ) {
+	$attr = $disabled ? " disabled='disabled'" : '';
+	echo $attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed attribute.
+	return $attr;
+}
+
+/**
+ * Stub of wp_add_inline_script(); prints nothing.
+ *
+ * @since 1.1.0
+ *
+ * @param string $handle   Script handle.
+ * @param string $data     Script.
+ * @param string $position Ignored.
+ *
+ * @return bool
+ */
+function wp_add_inline_script( $handle, $data, $position = 'after' ) {
+	return true;
+}
+
 $utmatra_src = dirname( __DIR__, 2 ) . '/src/';
 require_once $utmatra_src . 'Tracking/Attribution.php';
 require_once $utmatra_src . 'Tracking/Tracker.php';
@@ -1267,4 +1421,5 @@ require_once $utmatra_src . 'Abilities/SettingsSchema.php';
 require_once $utmatra_src . 'Abilities/LinkAbilities.php';
 require_once $utmatra_src . 'Abilities/AbilitiesRegistrar.php';
 require_once $utmatra_src . 'Admin/RestController.php';
+require_once $utmatra_src . 'Admin/DashboardWidget.php';
 require_once $utmatra_src . 'Plugin.php';

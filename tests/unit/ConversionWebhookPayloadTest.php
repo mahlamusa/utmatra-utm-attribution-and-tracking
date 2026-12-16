@@ -112,4 +112,21 @@ return array(
 		utmatra_assert_same( $touch, $payload['first_touch'] );
 		utmatra_assert_same( $touch, $payload['last_touch'] );
 	},
+
+	'a delivery to a url wordpress refuses sends nothing and records why' => static function () {
+		utmatra_test_webhook_options( 'generic' );
+		$GLOBALS['utmatra_test']['url_refused'] = true;
+
+		utmatra_assert_true( ConversionWebhook::url_refused() );
+		utmatra_assert_false( ConversionWebhook::send_conversion( 5, 10.0, 'USD', array(), array() ) );
+		utmatra_assert_false( ConversionWebhook::send_lead( 'contact-form-7', array() ) );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['http'] ?? array() );
+		utmatra_assert_false( ConversionWebhook::last_delivery()['ok'] );
+		utmatra_assert_same( ConversionWebhook::refused_message(), ConversionWebhook::last_delivery()['detail'] );
+	},
+
+	'no saved url is never reported as refused'            => static function () {
+		$GLOBALS['utmatra_test']['url_refused'] = true;
+		utmatra_assert_false( ConversionWebhook::url_refused() );
+	},
 );

@@ -37,7 +37,7 @@ Self-hosted UTM and campaign tracking for WordPress: short links, QR codes, firs
 **Privacy**
 - IP addresses stored only as salted SHA-256 hashes.
 - Configurable data retention (180 days by default).
-- No outbound requests unless you configure a webhook. Chart.js, the QR library and Action Scheduler are bundled.
+- No outbound requests unless you configure a webhook. Chart.js, the QR library and Action Scheduler are bundled. Webhooks are sent with `wp_safe_remote_post()`, so internal hosts (localhost, 127.x, 10.x, 192.168.x and other reserved addresses) are refused; allow a trusted internal receiver with WordPress core's `http_request_host_is_external` filter (and another port with `http_allowed_safe_ports`).
 
 ## AI agents and WordPress Abilities
 
