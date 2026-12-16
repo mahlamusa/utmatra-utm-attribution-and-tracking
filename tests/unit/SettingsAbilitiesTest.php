@@ -17,6 +17,7 @@ use Utmatra\Abilities\OptIn;
 use Utmatra\Capabilities;
 use Utmatra\Reports\ConversionWebhook;
 use Utmatra\Reports\WeeklyEmail;
+use Utmatra\Rest\Controllers\SettingsController;
 use Utmatra\Services\SettingsService;
 
 // The real weekly email schedules through Action Scheduler.
@@ -108,6 +109,13 @@ return array(
 		utmatra_assert_false( $schema['additionalProperties'] );
 		utmatra_assert_false( isset( $schema['properties']['webhook_url'] ) );
 		utmatra_assert_false( isset( $schema['properties']['allow_agent_settings'] ) );
+	},
+
+	'update-settings accepts every route setting except the dashboard-only ones' => static function () {
+		$route_keys = ( new ReflectionClass( SettingsController::class ) )->getConstant( 'KEYS' );
+		$properties = ( new UpdateSettings() )->args()['input_schema']['properties'];
+		utmatra_assert_same( array_values( array_diff( $route_keys, SettingsService::DASHBOARD_ONLY_KEYS ) ), array_keys( $properties ) );
+		utmatra_assert_same( array(), array_diff( SettingsService::DASHBOARD_ONLY_KEYS, $route_keys ) );
 	},
 
 	'update-settings needs manage settings, then the opt-in' => static function () {

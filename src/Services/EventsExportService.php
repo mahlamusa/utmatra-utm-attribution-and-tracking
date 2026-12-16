@@ -11,6 +11,7 @@ namespace Utmatra\Services;
 
 use Utmatra\DB\Schema;
 use Utmatra\Services\Support\DateRange;
+use Utmatra\Services\Support\EventRow;
 use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\Tracker;
 use Utmatra\Tracking\TrafficSource;
@@ -119,7 +120,7 @@ class EventsExportService {
 		$custom_params = Tracker::custom_params();
 		foreach ( (array) $rows as $index => $row ) {
 			if ( isset( $row['destination'] ) ) {
-				$rows[ $index ]['destination'] = EventsService::public_destination( $row );
+				$rows[ $index ]['destination'] = EventRow::public_destination( $row );
 			}
 			if ( isset( $row['referrer'] ) ) {
 				$rows[ $index ]['referrer'] = OrderKeyStripper::strip( (string) $row['referrer'] );

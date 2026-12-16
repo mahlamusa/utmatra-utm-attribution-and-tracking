@@ -12,6 +12,7 @@ namespace Utmatra\Services;
 use stdClass;
 use Utmatra\DB\Schema;
 use Utmatra\Services\Support\DateRange;
+use Utmatra\Services\Support\EventRow;
 use Utmatra\Services\Support\OrderKeyStripper;
 
 defined( 'ABSPATH' ) || exit;
@@ -172,11 +173,7 @@ class EventsService {
 	/**
 	 * Derive an event's kind from its row.
 	 *
-	 * Never stored: `lead` rows are form submissions, `order` covers the
-	 * WooCommerce rows plus legacy seeded conversions (which were only ever
-	 * orders), `visit` is an untagged landing, and everything else —
-	 * `incoming` tagged visits and short-link slugs — is a click, matching
-	 * how every existing click metric counts them.
+	 * Never stored; see EventRow::kind() for the rules.
 	 *
 	 * @since 1.1.0 Moved from RestController::event_kind().
 	 *
@@ -185,18 +182,7 @@ class EventsService {
 	 * @return string One of 'click', 'visit', 'order', 'lead'.
 	 */
 	public static function event_kind( array $row ): string {
-		$link_id = (string) ( $row['link_id'] ?? '' );
-
-		if ( 'lead' === $link_id ) {
-			return 'lead';
-		}
-		if ( 'order' === $link_id || ! empty( $row['is_conversion'] ) ) {
-			return 'order';
-		}
-		if ( 'visit' === $link_id ) {
-			return 'visit';
-		}
-		return 'click';
+		return EventRow::kind( $row );
 	}
 
 	/**
@@ -255,11 +241,7 @@ class EventsService {
 	/**
 	 * An event's destination as the read routes return it.
 	 *
-	 * WooCommerce stores order rows with the order-received URL, whose `key`
-	 * argument is the WooCommerce order key: for a guest order it opens the
-	 * order's thank-you page and pay link. Order rows lose any `key`
-	 * argument; every other row loses it only when it holds a WooCommerce
-	 * order key (see OrderKeyStripper::strip()). Shared with the export.
+	 * The WooCommerce order key is removed; see EventRow::public_destination().
 	 *
 	 * @since 1.1.0
 	 *
@@ -268,7 +250,7 @@ class EventsService {
 	 * @return string
 	 */
 	public static function public_destination( array $row ): string {
-		return OrderKeyStripper::strip( (string) ( $row['destination'] ?? '' ), 'order' === self::event_kind( $row ) );
+		return EventRow::public_destination( $row );
 	}
 
 	/**

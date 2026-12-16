@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * A WooCommerce order key opens a guest order's thank-you page and pay
  * link, so it must never leave the site in a URL the plugin returns or
- * sends. Used by EventsService and EventsExportService for event
+ * sends. Used by EventRow, EventsService and EventsExportService for event
  * destinations, referrers and custom or meta values, by StatsBreakdowns
  * for landing page labels, by ConversionWebhook for the payload and by
  * Recorder for the `utmatra_lead_recorded` record.

@@ -86,7 +86,8 @@ class UpdateSettings implements AbilityDefinition {
 	/**
 	 * The input schema: every writable setting, nothing else.
 	 *
-	 * `webhook_url` and `allow_agent_settings` are left out on purpose and
+	 * The dashboard-only settings (SettingsService::DASHBOARD_ONLY_KEYS:
+	 * `webhook_url` and `allow_agent_settings`) are left out on purpose and
 	 * `additionalProperties: false` rejects them.
 	 *
 	 * @since 1.1.0
@@ -94,46 +95,48 @@ class UpdateSettings implements AbilityDefinition {
 	 * @return array<string, mixed>
 	 */
 	private static function input_schema(): array {
+		$properties = array(
+			'retention_days'   => array(
+				'type'        => 'integer',
+				'minimum'     => 0,
+				'maximum'     => 3650,
+				'description' => __( 'Days to keep events: 0 keeps them forever, otherwise 30 to 3650.', 'utmatra-utm-attribution-and-tracking' ),
+			),
+			'weekly_email'     => array(
+				'type' => 'boolean',
+			),
+			'cookie_days'      => array(
+				'type'        => 'integer',
+				'minimum'     => 1,
+				'maximum'     => 730,
+				'description' => __( 'Attribution window in days.', 'utmatra-utm-attribution-and-tracking' ),
+			),
+			'webhook_preset'   => array(
+				'type' => 'string',
+				'enum' => ConversionWebhook::PRESETS,
+			),
+			'webhook_orders'   => array(
+				'type' => 'boolean',
+			),
+			'webhook_leads'    => array(
+				'type' => 'boolean',
+			),
+			'consent_category' => array(
+				'type' => 'string',
+				'enum' => Attribution::CONSENT_CATEGORIES,
+			),
+			'track_visits'     => array(
+				'type' => 'boolean',
+			),
+			'custom_params'    => array(
+				'type'        => 'string',
+				'description' => __( 'Comma separated custom parameter names (up to 10; lowercase letters, digits and underscores, starting with a letter). Replaces the current list; an empty string removes them all.', 'utmatra-utm-attribution-and-tracking' ),
+			),
+		);
+
 		return array(
 			'type'                 => 'object',
-			'properties'           => array(
-				'retention_days'   => array(
-					'type'        => 'integer',
-					'minimum'     => 0,
-					'maximum'     => 3650,
-					'description' => __( 'Days to keep events: 0 keeps them forever, otherwise 30 to 3650.', 'utmatra-utm-attribution-and-tracking' ),
-				),
-				'weekly_email'     => array(
-					'type' => 'boolean',
-				),
-				'cookie_days'      => array(
-					'type'        => 'integer',
-					'minimum'     => 1,
-					'maximum'     => 730,
-					'description' => __( 'Attribution window in days.', 'utmatra-utm-attribution-and-tracking' ),
-				),
-				'webhook_preset'   => array(
-					'type' => 'string',
-					'enum' => ConversionWebhook::PRESETS,
-				),
-				'webhook_orders'   => array(
-					'type' => 'boolean',
-				),
-				'webhook_leads'    => array(
-					'type' => 'boolean',
-				),
-				'consent_category' => array(
-					'type' => 'string',
-					'enum' => Attribution::CONSENT_CATEGORIES,
-				),
-				'track_visits'     => array(
-					'type' => 'boolean',
-				),
-				'custom_params'    => array(
-					'type'        => 'string',
-					'description' => __( 'Comma separated custom parameter names (up to 10; lowercase letters, digits and underscores, starting with a letter). Replaces the current list; an empty string removes them all.', 'utmatra-utm-attribution-and-tracking' ),
-				),
-			),
+			'properties'           => array_diff_key( $properties, array_flip( SettingsService::DASHBOARD_ONLY_KEYS ) ),
 			'additionalProperties' => false,
 		);
 	}

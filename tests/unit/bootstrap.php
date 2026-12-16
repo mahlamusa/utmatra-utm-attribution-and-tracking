@@ -1426,6 +1426,7 @@ require_once $utmatra_src . 'Services/Support/InputValue.php';
 require_once $utmatra_src . 'Services/Support/OptionLock.php';
 require_once $utmatra_src . 'Services/Support/UtmNormalizer.php';
 require_once $utmatra_src . 'Services/Support/OrderKeyStripper.php';
+require_once $utmatra_src . 'Services/Support/EventRow.php';
 require_once $utmatra_src . 'Services/LinkValidator.php';
 require_once $utmatra_src . 'Services/PresetsService.php';
 require_once $utmatra_src . 'Services/LinksService.php';
