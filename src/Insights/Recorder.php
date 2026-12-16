@@ -24,6 +24,7 @@
 
 namespace Utmatra\Insights;
 
+use Utmatra\Services\Support\InputValue;
 use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\Attribution;
 use Utmatra\Tracking\Tracker;
@@ -232,13 +233,13 @@ class Recorder {
 			'channel'       => isset( $posted['ch'] ) && is_scalar( $posted['ch'] ) ? (string) $posted['ch'] : '',
 			'meta'          => array(
 				'integration' => $integration,
-				'form_id'     => self::scalar_text( $record_data, 'form_id' ),
-				'form_title'  => self::scalar_text( $record_data, 'form_title' ),
+				'form_id'     => InputValue::string( $record_data, 'form_id' ),
+				'form_title'  => InputValue::string( $record_data, 'form_title' ),
 			),
 			'visitor_id'    => $attributed ? Attribution::visitor_id() : '',
 		);
 
-		$lead_id = self::scalar_text( $record_data, 'lead_id' );
+		$lead_id = InputValue::string( $record_data, 'lead_id' );
 		if ( '' !== $lead_id ) {
 			$event['meta']['lead_id'] = $lead_id;
 		}
@@ -248,21 +249,6 @@ class Recorder {
 		}
 
 		return $event;
-	}
-
-	/**
-	 * A record value as a string, or '' when it is missing or not scalar.
-	 *
-	 * @since 1.1.0
-	 *
-	 * @param array<string, mixed> $record_data The record.
-	 * @param string               $key         Key to read.
-	 * @return string
-	 */
-	private static function scalar_text( array $record_data, string $key ): string {
-		$value = $record_data[ $key ] ?? '';
-
-		return is_scalar( $value ) ? (string) $value : '';
 	}
 
 	/**
