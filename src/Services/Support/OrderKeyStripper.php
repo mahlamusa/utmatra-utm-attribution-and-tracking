@@ -123,6 +123,10 @@ class OrderKeyStripper {
 	 * @return string
 	 */
 	public static function strip( string $url, bool $any_key = false ): string {
+		if ( ! $any_key && ! self::contains_order_key( $url ) ) {
+			return $url;
+		}
+
 		$fragment = '';
 		$hash     = strpos( $url, '#' );
 		if ( false !== $hash ) {

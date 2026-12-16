@@ -104,12 +104,6 @@ return array(
 		}
 	},
 	'matches the order key prefix of a site that filters it' => static function () {
-		$reset = static function () {
-			( static function () {
-				self::$prefixes = null;
-			} )->bindTo( null, OrderKeyStripper::class )();
-		};
-		$reset();
 		add_filter(
 			'woocommerce_generate_order_key',
 			static function ( $key ) {
@@ -119,27 +113,15 @@ return array(
 		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'WC_SHOP_abc' ) );
 		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc_order_abc' ) );
 		utmatra_assert_same( 'https://example.test/?a=1', OrderKeyStripper::strip( 'https://example.test/?key=wc_shop_abc&a=1' ) );
-		$reset();
 	},
 	'never applies the order key filter when no callback is hooked' => static function () {
-		( static function () {
-			self::$prefixes = null;
-		} )->bindTo( null, OrderKeyStripper::class )();
 		utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc_order_abc' ) );
 		utmatra_assert_false( OrderKeyStripper::contains_order_key( 'wc_shop_abc' ) );
 		utmatra_assert_false( in_array( 'woocommerce_generate_order_key', $GLOBALS['utmatra_test']['applied'], true ) );
-		( static function () {
-			self::$prefixes = null;
-		} )->bindTo( null, OrderKeyStripper::class )();
 	},
 	'never matches a bare wc_ prefix or a key the filter replaces whole' => static function () {
-		$reset = static function () {
-			( static function () {
-				self::$prefixes = null;
-			} )->bindTo( null, OrderKeyStripper::class )();
-		};
 		foreach ( array( 'substr', 'md5' ) as $mode ) {
-			$reset();
+			utmatra_test_reset_order_key_prefixes();
 			$GLOBALS['utmatra_test']['filters'] = array();
 			add_filter(
 				'woocommerce_generate_order_key',
@@ -150,6 +132,5 @@ return array(
 			utmatra_assert_false( OrderKeyStripper::contains_order_key( 'wc_shipping wc_x' ) );
 			utmatra_assert_true( OrderKeyStripper::contains_order_key( 'wc_order_abc' ) );
 		}
-		$reset();
 	},
 );

@@ -58,7 +58,10 @@ class StatsBreakdowns {
 
 		$has_key = false;
 		foreach ( $rows as $row ) {
-			$has_key = $has_key || OrderKeyStripper::contains_order_key( (string) $row['label'] );
+			if ( OrderKeyStripper::contains_order_key( (string) $row['label'] ) ) {
+				$has_key = true;
+				break;
+			}
 		}
 		if ( ! $has_key ) {
 			return $rows;
@@ -73,12 +76,7 @@ class StatsBreakdowns {
 			}
 		}
 		// A stable sort keeps the query's order for equal counts.
-		uasort(
-			$counts,
-			static function ( $a, $b ) {
-				return $b <=> $a;
-			}
-		);
+		arsort( $counts );
 
 		$merged = array();
 		foreach ( array_slice( $counts, 0, $limit, true ) as $label => $count ) {

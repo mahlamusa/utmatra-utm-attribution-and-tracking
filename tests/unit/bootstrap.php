@@ -11,6 +11,8 @@
  * @package Utmatra\Tests
  */
 
+use Utmatra\Services\Support\OrderKeyStripper;
+
 define( 'ABSPATH', __DIR__ . '/' );
 
 /**
@@ -44,6 +46,24 @@ function utmatra_test_reset(): void {
 			'editor'        => array( 'edit_posts' => true ),
 		),
 	);
+	utmatra_test_reset_order_key_prefixes();
+}
+
+/**
+ * Forget the order key prefixes OrderKeyStripper worked out, so each test
+ * reads the order key filter afresh.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function utmatra_test_reset_order_key_prefixes(): void {
+	if ( ! class_exists( OrderKeyStripper::class, false ) ) {
+		return;
+	}
+	( static function () {
+		self::$prefixes = null;
+	} )->bindTo( null, OrderKeyStripper::class )();
 }
 utmatra_test_reset();
 
