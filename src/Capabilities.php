@@ -3,8 +3,9 @@
  * Capabilities — the three Utmatra access tiers and their hierarchy.
  *
  * Also grants the tiers to administrators on activation and upgrade (and,
- * on the first upgrade from 1.0.0, to every role holding `manage_options`),
- * and removes them from every role on uninstall.
+ * on the first upgrade from 1.0.0 or on a site without an administrator
+ * role, to every role holding `manage_options`), and removes them from
+ * every role on uninstall.
  *
  * @since 1.1.0
  *
