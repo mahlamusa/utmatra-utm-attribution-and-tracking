@@ -1079,7 +1079,20 @@ function wp_json_encode( $data, $flags = 0 ) {
 }
 
 /**
- * Stub of wp_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
+ * Stub of wp_http_validate_url(); refuses the URL while the `url_refused` test state is true.
+ *
+ * @since 1.1.0
+ *
+ * @param string $url URL.
+ *
+ * @return string|false
+ */
+function wp_http_validate_url( $url ) {
+	return empty( $GLOBALS['utmatra_test']['url_refused'] ) ? $url : false;
+}
+
+/**
+ * Stub of wp_safe_remote_post(); records each request under `http` and answers the `http_code` test state (200 by default).
  *
  * @since 1.1.0
  *
@@ -1088,7 +1101,7 @@ function wp_json_encode( $data, $flags = 0 ) {
  *
  * @return array<string, mixed>
  */
-function wp_remote_post( $url, $args = array() ) {
+function wp_safe_remote_post( $url, $args = array() ) {
 	$GLOBALS['utmatra_test']['http'][] = array(
 		'url'  => $url,
 		'args' => $args,

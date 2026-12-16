@@ -23,8 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * send abilities. Takes plain values, never request objects, and returns
  * a Result carrying the `{ sent }` body the routes answer with, or a 429
  * error when the same user sent the same test less than
- * TEST_SEND_INTERVAL seconds ago. A test webhook refused before any
- * request went out does not count as a send.
+ * TEST_SEND_INTERVAL seconds ago (a 400 error when WordPress refuses the
+ * saved webhook URL). A test webhook refused before any request went out
+ * does not count as a send.
  *
  * @since 1.1.0
  */
@@ -56,14 +57,17 @@ class NotificationsService {
 	 * Sends nothing (sent:false) when the settings refuse the test (see
 	 * ConversionWebhook::run_test()); such a test does not start the user's
 	 * window, so the admin can fix the setting and retry at once. A test the
-	 * receiver did not accept still starts it.
+	 * receiver did not accept still starts it. A saved URL WordPress refuses
+	 * to send to (an internal host, see ConversionWebhook::url_refused())
+	 * returns the 400 `utmatra_webhook_url_refused` error with a message
+	 * the admin can act on, and does not start the window either.
 	 *
 	 * @since 1.1.0
 	 *
 	 * @param string    $preset Overrides the saved preset when it is a known preset.
 	 * @param bool|null $leads  Overrides the saved leads toggle when not null.
 	 *
-	 * @return Result `{ sent }` (whether the receiver accepted the payload), the 429 `utmatra_test_send_throttled` error, or a 503 error when the lock times out.
+	 * @return Result `{ sent }` (whether the receiver accepted the payload), the 400 `utmatra_webhook_url_refused` error, the 429 `utmatra_test_send_throttled` error, or a 503 error when the lock times out.
 	 */
 	public static function send_test_webhook( string $preset = '', ?bool $leads = null ): Result {
 		$throttled = self::throttle( 'webhook' );
@@ -74,6 +78,10 @@ class NotificationsService {
 		$sent = ConversionWebhook::run_test( $preset, $leads );
 		if ( null === $sent ) {
 			delete_transient( self::transient( 'webhook' ) );
+
+			if ( ConversionWebhook::url_refused() ) {
+				return Result::error( 'utmatra_webhook_url_refused', ConversionWebhook::refused_message(), 400 );
+			}
 		}
 
 		return Result::ok( array( 'sent' => true === $sent ) );

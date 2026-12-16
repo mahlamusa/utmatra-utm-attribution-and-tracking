@@ -115,6 +115,34 @@ return array(
 		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['http'] ) );
 	},
 
+	'a webhook url wordpress refuses is a 400 with a clear message and no window' => static function () {
+		utmatra_test_notifications_webhook_url();
+		$GLOBALS['utmatra_test']['url_refused'] = true;
+
+		$result = NotificationsService::send_test_webhook();
+		utmatra_assert_same( 400, $result->status() );
+		utmatra_assert_same( 'utmatra_webhook_url_refused', $result->code() );
+		utmatra_assert_same( ConversionWebhook::refused_message(), $result->message() );
+		utmatra_assert_true( false !== strpos( $result->message(), 'http_request_host_is_external' ) );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['http'] ?? array() );
+		utmatra_assert_same( array(), $GLOBALS['utmatra_test']['transients'] );
+		utmatra_assert_same( ConversionWebhook::refused_message(), ConversionWebhook::last_delivery()['detail'] );
+		utmatra_assert_false( ConversionWebhook::last_delivery()['ok'] );
+
+		$response = NotificationsController::send_test_webhook( new WP_REST_Request() );
+		utmatra_assert_same( 400, $response->get_status() );
+		utmatra_assert_same( array( 'message' => ConversionWebhook::refused_message() ), $response->get_data() );
+
+		$error = SendTestWebhook::execute( array() );
+		utmatra_assert_instance_of( WP_Error::class, $error );
+		utmatra_assert_same( 'utmatra_webhook_url_refused', $error->get_error_code() );
+		utmatra_assert_same( array( 'status' => 400 ), $error->get_error_data() );
+
+		$GLOBALS['utmatra_test']['url_refused'] = false;
+		utmatra_assert_same( array( 'sent' => true ), NotificationsService::send_test_webhook()->data() );
+		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['http'] ) );
+	},
+
 	'an email the mailer refused still starts the window'      => static function () {
 		$GLOBALS['utmatra_test']['mail_ok'] = false;
 		utmatra_assert_same( array( 'sent' => false ), NotificationsService::send_test_email()->data() );
