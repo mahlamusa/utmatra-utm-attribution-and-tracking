@@ -161,6 +161,34 @@ function current_user_can( $cap ) {
 }
 
 /**
+ * Stub of wp_validate_auth_cookie(); the test state's `cookie_user`, else false.
+ *
+ * @since 1.1.0
+ *
+ * @param string $cookie Cookie value (unused).
+ * @param string $scheme Cookie scheme (unused).
+ *
+ * @return int|false
+ */
+function wp_validate_auth_cookie( $cookie = '', $scheme = '' ) {
+	return $GLOBALS['utmatra_test']['cookie_user'] ?? false;
+}
+
+/**
+ * Stub of user_can(); checks the test state's capabilities.
+ *
+ * @since 1.1.0
+ *
+ * @param int    $user User id (unused).
+ * @param string $cap  Capability.
+ *
+ * @return bool
+ */
+function user_can( $user, $cap ) {
+	return in_array( $cap, $GLOBALS['utmatra_test']['caps'], true );
+}
+
+/**
  * Stub of update_option().
  *
  * @since 1.1.0

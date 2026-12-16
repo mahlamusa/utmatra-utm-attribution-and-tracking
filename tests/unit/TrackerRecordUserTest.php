@@ -26,6 +26,20 @@ return array(
 		utmatra_assert_false( Tracker::should_record_user() );
 	},
 
+	'an administrator known only by the logged in cookie is not recorded' => static function () {
+		$GLOBALS['utmatra_test']['cookie_user'] = 1;
+		$GLOBALS['utmatra_test']['caps']        = array( 'manage_options' );
+
+		utmatra_assert_false( Tracker::should_record_user() );
+	},
+
+	'a non administrator known only by the logged in cookie is recorded' => static function () {
+		$GLOBALS['utmatra_test']['cookie_user'] = 2;
+		$GLOBALS['utmatra_test']['caps']        = array( 'edit_posts' );
+
+		utmatra_assert_true( Tracker::should_record_user() );
+	},
+
 	'the filter lets administrators be recorded'           => static function () {
 		$GLOBALS['utmatra_test']['logged_in'] = true;
 		$GLOBALS['utmatra_test']['caps']      = array( 'manage_options' );

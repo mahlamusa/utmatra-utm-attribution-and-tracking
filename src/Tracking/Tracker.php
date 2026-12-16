@@ -13,7 +13,8 @@
  * the row, so conversions can be shown with the touches that preceded them.
  *
  * Filter `utmatra_track_logged_in_users` (bool, default false) controls whether
- * administrator clicks and visits are recorded. Administrators are still redirected.
+ * administrator clicks and visits are recorded, and whether their orders and
+ * leads carry attribution. Administrators are still redirected.
  *
  * @since 1.0.0
  * @since 1.1.0 Redirects logged-in administrators on tracked links without recording the click.
@@ -565,16 +566,32 @@ class Tracker {
 	 * Determine whether the current user's clicks and visits should be recorded.
 	 *
 	 * By default logged-in administrators are not recorded, to keep test
-	 * traffic out of the stats; they still receive the redirect.
+	 * traffic out of the stats; they still receive the redirect. Their
+	 * WooCommerce orders and form leads are still recorded, but with no
+	 * first or last touch (see WooCommerce::attach_attribution() and
+	 * Recorder::record()).
 	 * Return `true` from the `utmatra_track_logged_in_users` filter to override.
+	 *
+	 * A REST request sent without a REST nonce runs as no user even when the
+	 * visitor is logged in (Contact Form 7 submits its forms that way), so
+	 * without a current user the logged-in cookie is checked instead. This
+	 * only decides what is recorded, never what the request may do.
 	 *
 	 * @since 1.1.0 Split out of should_track() so administrators are redirected but not recorded; public so the beacon enqueue shares it.
 	 * @return bool
 	 */
 	public static function should_record_user(): bool {
-		if ( is_user_logged_in() && current_user_can( 'manage_options' ) ) {
+		if ( is_user_logged_in() ) {
+			$is_admin = current_user_can( 'manage_options' );
+		} else {
+			$cookie_user = wp_validate_auth_cookie( '', 'logged_in' );
+			$is_admin    = $cookie_user && user_can( $cookie_user, 'manage_options' );
+		}
+
+		if ( $is_admin ) {
 			/**
-			 * Whether to record clicks and visits from logged-in administrators.
+			 * Whether to record clicks and visits from logged-in administrators,
+			 * and attribute their WooCommerce orders and form leads.
 			 *
 			 * @var bool $track_admins
 			 */
