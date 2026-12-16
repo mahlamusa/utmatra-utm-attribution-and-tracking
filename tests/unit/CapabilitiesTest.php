@@ -225,6 +225,32 @@ return array(
 		utmatra_assert_same( 0, $GLOBALS['utmatra_test']['role_caps_refreshed'], 'nothing granted, nothing refreshed' );
 	},
 
+	'without an administrator role manage_options roles get the tiers' => static function () {
+		unset( $GLOBALS['utmatra_test']['roles']['administrator'] );
+		$GLOBALS['utmatra_test']['roles']['site_owner'] = array( 'manage_options' => true );
+		$GLOBALS['utmatra_test']['logged_in']           = true;
+		Capabilities::register();
+		$roles = $GLOBALS['utmatra_test']['roles'];
+		utmatra_assert_true( $roles['site_owner'][ Capabilities::VIEW_REPORTS ] ?? false );
+		utmatra_assert_true( $roles['site_owner'][ Capabilities::MANAGE_LINKS ] ?? false );
+		utmatra_assert_true( $roles['site_owner'][ Capabilities::MANAGE_SETTINGS ] ?? false );
+		utmatra_assert_false( isset( $roles['editor'][ Capabilities::VIEW_REPORTS ] ), 'roles without manage_options get none' );
+		utmatra_assert_false( isset( $roles['administrator'] ), 'no administrator role is created' );
+		utmatra_assert_same( '1.1.0', get_option( Capabilities::VERSION_OPTION ) );
+		utmatra_assert_same( 1, $GLOBALS['utmatra_test']['role_caps_refreshed'], 'the current user gets the tiers straight away' );
+	},
+
+	'a new subsite without an administrator role grants manage_options roles' => static function () {
+		unset( $GLOBALS['utmatra_test']['roles']['administrator'] );
+		$GLOBALS['utmatra_test']['roles']['site_owner'] = array( 'manage_options' => true );
+		$GLOBALS['utmatra_test']['roles']['denied']     = array( 'manage_options' => false );
+		Capabilities::maybe_upgrade();
+		$roles = $GLOBALS['utmatra_test']['roles'];
+		utmatra_assert_true( $roles['site_owner'][ Capabilities::MANAGE_SETTINGS ] ?? false );
+		utmatra_assert_false( isset( $roles['denied'][ Capabilities::VIEW_REPORTS ] ) );
+		utmatra_assert_false( isset( $roles['editor'][ Capabilities::VIEW_REPORTS ] ) );
+	},
+
 	'maybe upgrade skips a site already granted'   => static function () {
 		$GLOBALS['utmatra_test']['options'][ Capabilities::VERSION_OPTION ] = '1.1.0';
 		Capabilities::maybe_upgrade();
