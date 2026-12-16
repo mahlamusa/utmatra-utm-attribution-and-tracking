@@ -148,6 +148,18 @@ class Tracker {
 	);
 
 	/**
+	 * The user id the logged-in cookie resolved to on this REST request.
+	 *
+	 * Null until rest_cookie_user_id() first runs, then the id, or 0 when
+	 * the cookie is missing or invalid.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var int|null
+	 */
+	private static $rest_cookie_user_id = null;
+
+	/**
 	 * The admin-defined custom parameter names, validated on every read.
 	 *
 	 * Reads the `utmatra_custom_params` option and re-applies the cheap
@@ -575,8 +587,9 @@ class Tracker {
 	 * A REST request sent without a REST nonce runs as no user even when the
 	 * visitor is logged in (Contact Form 7 submits its forms that way), so
 	 * on a REST request without a current user the logged-in cookie is
-	 * checked instead. Other requests already resolved the user from that
-	 * cookie, so they skip the second check. This only decides what is
+	 * checked instead, at most once per request and only when it was sent.
+	 * Other requests already resolved the user from that cookie, so they
+	 * skip the second check. This only decides what is
 	 * recorded, never what the request may do.
 	 *
 	 * @since 1.1.0 Split out of should_track() so administrators are redirected but not recorded; public so the beacon enqueue shares it.
@@ -587,7 +600,7 @@ class Tracker {
 		if ( is_user_logged_in() ) {
 			$is_admin = current_user_can( 'manage_options' );
 		} elseif ( wp_is_serving_rest_request() ) {
-			$cookie_user = wp_validate_auth_cookie( '', 'logged_in' );
+			$cookie_user = self::rest_cookie_user_id();
 			$is_admin    = $cookie_user && user_can( $cookie_user, 'manage_options' );
 		}
 
@@ -604,6 +617,27 @@ class Tracker {
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Resolve the user id from the logged-in cookie, once per request.
+	 *
+	 * Skips the check when no logged-in cookie was sent, and remembers the
+	 * result, so core's auth cookie actions (which security plugins may
+	 * count) fire at most once per request on this plugin's behalf.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @return int The user id, or 0 when the cookie is missing or invalid.
+	 */
+	private static function rest_cookie_user_id(): int {
+		if ( null === self::$rest_cookie_user_id ) {
+			self::$rest_cookie_user_id = 0;
+			if ( defined( 'LOGGED_IN_COOKIE' ) && ! empty( $_COOKIE[ LOGGED_IN_COOKIE ] ) ) {
+				self::$rest_cookie_user_id = (int) wp_validate_auth_cookie( '', 'logged_in' );
+			}
+		}
+		return self::$rest_cookie_user_id;
 	}
 
 	/**

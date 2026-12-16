@@ -12,8 +12,10 @@
  */
 
 use Utmatra\Services\Support\OrderKeyStripper;
+use Utmatra\Tracking\Tracker;
 
 define( 'ABSPATH', __DIR__ . '/' );
+define( 'LOGGED_IN_COOKIE', 'wordpress_logged_in_test' );
 
 /**
  * Reset the stubbed WordPress state.
@@ -48,6 +50,7 @@ function utmatra_test_reset(): void {
 		),
 	);
 	utmatra_test_reset_order_key_prefixes();
+	utmatra_test_reset_rest_cookie_user();
 }
 
 /**
@@ -65,6 +68,23 @@ function utmatra_test_reset_order_key_prefixes(): void {
 	( static function () {
 		self::$prefixes = null;
 	} )->bindTo( null, OrderKeyStripper::class )();
+}
+/**
+ * Forget the user id Tracker resolved from the logged-in cookie, and drop
+ * that cookie, so each test resolves it afresh.
+ *
+ * @since 1.1.0
+ *
+ * @return void
+ */
+function utmatra_test_reset_rest_cookie_user(): void {
+	unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+	if ( ! class_exists( Tracker::class, false ) ) {
+		return;
+	}
+	( static function () {
+		self::$rest_cookie_user_id = null;
+	} )->bindTo( null, Tracker::class )();
 }
 utmatra_test_reset();
 
@@ -181,6 +201,8 @@ function current_user_can( $cap ) {
 /**
  * Stub of wp_validate_auth_cookie(); the test state's `cookie_user`, else false.
  *
+ * Counts its calls in the test state's `cookie_checks`.
+ *
  * @since 1.1.0
  *
  * @param string $cookie Cookie value (unused).
@@ -189,6 +211,7 @@ function current_user_can( $cap ) {
  * @return int|false
  */
 function wp_validate_auth_cookie( $cookie = '', $scheme = '' ) {
+	$GLOBALS['utmatra_test']['cookie_checks'] = ( $GLOBALS['utmatra_test']['cookie_checks'] ?? 0 ) + 1;
 	return $GLOBALS['utmatra_test']['cookie_user'] ?? false;
 }
 
