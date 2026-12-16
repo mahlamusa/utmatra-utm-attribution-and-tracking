@@ -1,6 +1,6 @@
 <?php
 /**
- * Unit tests for SettingsController: the agent opt-in and the webhook URL are saved only from the dashboard.
+ * Unit tests for SettingsController: the agent opt-in and the webhook URL are saved, and the full webhook URL returned, only from the dashboard.
  *
  * @since 1.1.0
  *
@@ -82,6 +82,39 @@ return array(
 			utmatra_assert_same( 'https://hooks.example.test/saved', $GLOBALS['utmatra_test']['options'][ ConversionWebhook::OPTION_URL ] );
 			utmatra_assert_same( 90, $GLOBALS['utmatra_test']['options']['utmatra_retention_days'] );
 		}
+	},
+
+	'the dashboard save response returns the full webhook url' => static function () {
+		$GLOBALS['utmatra_test']['options'] = array( ConversionWebhook::OPTION_URL => 'https://hooks.example.test/token/abc?key=1' );
+		$request                            = new WP_REST_Request();
+		$request->set_param( 'retention_days', 90 );
+		$request->set_header( 'X-WP-Nonce', 'valid-nonce' );
+		$response = SettingsController::save_settings( $request );
+		utmatra_assert_same( 200, $response->get_status() );
+		utmatra_assert_same( 'https://hooks.example.test/token/abc?key=1', $response->get_data()['webhook_url'] );
+	},
+
+	'other save responses return only the webhook host'      => static function () {
+		foreach ( array( null, 'forged-nonce' ) as $nonce ) {
+			$GLOBALS['utmatra_test']['options'] = array( ConversionWebhook::OPTION_URL => 'https://hooks.example.test/token/abc?key=1' );
+			$request                            = new WP_REST_Request();
+			$request->set_param( 'retention_days', 90 );
+			if ( null !== $nonce ) {
+				$request->set_header( 'X-WP-Nonce', $nonce );
+			}
+			$response = SettingsController::save_settings( $request );
+			utmatra_assert_same( 200, $response->get_status() );
+			utmatra_assert_same( 'hooks.example.test', $response->get_data()['webhook_url'] );
+			utmatra_assert_same( 90, $response->get_data()['retention_days'] );
+			utmatra_assert_same( 'https://hooks.example.test/token/abc?key=1', $GLOBALS['utmatra_test']['options'][ ConversionWebhook::OPTION_URL ] );
+		}
+	},
+
+	'an unset webhook url stays empty in a save response'    => static function () {
+		$GLOBALS['utmatra_test']['options'] = array();
+		$request                            = new WP_REST_Request();
+		$request->set_param( 'retention_days', 90 );
+		utmatra_assert_same( '', SettingsController::save_settings( $request )->get_data()['webhook_url'] );
 	},
 
 	'a sent webhook secret is never saved'                   => static function () {
