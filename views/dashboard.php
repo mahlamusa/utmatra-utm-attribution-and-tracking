@@ -288,7 +288,7 @@ $utmatra_agents_forced = OptIn::forced();
 								if ( $utmatra_can_manage_settings ) {
 									esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. Turn it on in Settings to see direct, organic, social, AI-assistant and referral visits.', 'utmatra-utm-attribution-and-tracking' );
 								} else {
-									esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. Ask someone who manages Utmatra settings to turn it on to see direct, organic, social, AI-assistant and referral visits.', 'utmatra-utm-attribution-and-tracking' );
+									esc_html_e( 'Untagged visit tracking is off, so only tagged traffic is classified. To see direct, organic, social, AI-assistant and referral visits, ask someone who manages Utmatra settings to turn it on.', 'utmatra-utm-attribution-and-tracking' );
 								}
 								?>
 							</p>

@@ -36,7 +36,7 @@ return array(
 
 	'view only user is asked to get untagged tracking turned on' => static function () {
 		$html = utmatra_render_dashboard_view( array( Capabilities::VIEW_REPORTS ) );
-		utmatra_assert_true( false !== strpos( $html, 'Ask someone who manages Utmatra settings to turn it on' ) );
+		utmatra_assert_true( false !== strpos( $html, 'ask someone who manages Utmatra settings to turn it on' ) );
 		utmatra_assert_false( strpos( $html, 'Turn it on in Settings' ) );
 	},
 
@@ -51,13 +51,13 @@ return array(
 		utmatra_assert_true( false !== strpos( $html, 'Or create a tracked short link' ) );
 		utmatra_assert_true( false !== strpos( $html, 'id="utmatra-onboarding-add"' ) );
 		utmatra_assert_false( strpos( $html, 'Ask someone who manages Utmatra links' ) );
-		utmatra_assert_true( false !== strpos( $html, 'Ask someone who manages Utmatra settings to turn it on' ) );
+		utmatra_assert_true( false !== strpos( $html, 'ask someone who manages Utmatra settings to turn it on' ) );
 	},
 
 	'full manager is pointed at Settings'                       => static function () {
 		$html = utmatra_render_dashboard_view( array( Capabilities::MANAGE_LINKS, Capabilities::MANAGE_SETTINGS ) );
 		utmatra_assert_true( false !== strpos( $html, 'Or create a tracked short link' ) );
 		utmatra_assert_true( false !== strpos( $html, 'Turn it on in Settings' ) );
-		utmatra_assert_false( strpos( $html, 'Ask someone who manages Utmatra' ) );
+		utmatra_assert_false( strpos( $html, 'someone who manages Utmatra' ) );
 	},
 );
