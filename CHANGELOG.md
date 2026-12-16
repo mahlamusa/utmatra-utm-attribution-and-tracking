@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Read (`utmatra_view_reports`, public to MCP): `get-stats`, `list-links`, `list-events`, `list-journeys`, `get-journey`, `export-events`, `get-diagnostics`, `get-settings`.
   - Links and presets (`utmatra_manage_links`): `create-link`, `update-link`, `delete-link`, `create-preset`, `delete-preset`.
   - Settings (`utmatra_manage_settings` plus opt-in): `update-settings`, `send-test-email`, `send-test-webhook`.
-- Three capabilities, `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings` (each manage capability implies view), granted to administrators on activation (and on the first update from 1.0.0 to every role with `manage_options`, see Upgrade notes) and removed from every role on uninstall.
+- Three capabilities, `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings` (each manage capability implies view), granted to administrators on activation (and to every role with `manage_options` on the first update from 1.0.0, see Upgrade notes, or on a site without an Administrator role) and removed from every role on uninstall.
 - `utmatra_capability_map` filter to remap a Utmatra capability to another capability.
 - "Allow AI agents to change settings" switch on the dashboard settings card (option `utmatra_allow_agent_settings`, off by default), required for the settings, test email and test webhook abilities. The `utmatra_abilities_allow_settings_writes` filter overrides it.
 - Guard rails for agents: the webhook URL cannot be changed through an ability; retention set through an ability is 0 or 30 to 3,650 days; `delete-link` and `delete-preset` require `confirm: true`; `export-events` returns at most 2,000 rows with `returned`, `total_rows` and `truncated`; the descriptions of read abilities that return visitor-recorded data mark it as untrusted.
@@ -60,7 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Upgrade notes
 
-- On the first update from 1.0.0, every role that has the `manage_options` capability (not only Administrator) gets `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings`, so custom roles keep the Utmatra access they had. New installs, new multisite subsites and later updates grant these capabilities to Administrator only, and capabilities you remove from a role other than Administrator are not added back. Users given `manage_options` directly rather than through a role are not carried over; grant them a capability or remap one with `utmatra_capability_map`.
+- On the first update from 1.0.0, every role that has the `manage_options` capability (not only Administrator) gets `utmatra_view_reports`, `utmatra_manage_links` and `utmatra_manage_settings`, so custom roles keep the Utmatra access they had. New installs, new multisite subsites and later updates grant these capabilities to Administrator only (to every role with `manage_options` on a site without an Administrator role), and capabilities you remove from a role other than Administrator are not added back while the site has an Administrator role. Users given `manage_options` directly rather than through a role are not carried over; grant them a capability or remap one with `utmatra_capability_map`.
 - A custom parameter named `key` is no longer tracked, added to link destinations or exported (its CSV column is gone). Choose another name under Settings → Tracking.
 
 ## [1.0.0] - 2026-10-23
