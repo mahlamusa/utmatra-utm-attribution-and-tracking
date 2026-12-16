@@ -52,18 +52,6 @@ class SettingsController {
 	);
 
 	/**
-	 * Settings saved only from the dashboard (see from_dashboard()).
-	 *
-	 * @since 1.1.0
-	 *
-	 * @var string[]
-	 */
-	private const DASHBOARD_ONLY_KEYS = array(
-		'allow_agent_settings',
-		'webhook_url',
-	);
-
-	/**
 	 * Register POST utmatra/v1/settings.
 	 *
 	 * Called by RestController::register_routes() on `rest_api_init`.
@@ -145,7 +133,7 @@ class SettingsController {
 	public static function save_settings( WP_REST_Request $request ): WP_REST_Response {
 		$params    = array();
 		$dashboard = self::from_dashboard( $request );
-		$keys      = $dashboard ? self::KEYS : array_diff( self::KEYS, self::DASHBOARD_ONLY_KEYS );
+		$keys      = $dashboard ? self::KEYS : array_diff( self::KEYS, SettingsService::DASHBOARD_ONLY_KEYS );
 		// Only sent params: SettingsService::save() keeps a setting whose key is
 		// absent, so RequestInput::pick() (null for absent keys) would reset it.
 		foreach ( $keys as $key ) {
