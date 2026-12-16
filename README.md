@@ -132,7 +132,7 @@ Logged-in users with that capability can also call the routes from the dashboard
 
 - `POST /settings` changes only the settings sent; `allow_agent_settings` and `webhook_url` are saved only with a valid `wp_rest` nonce (from the dashboard) and are ignored otherwise, so an Application Password request cannot change them. Its response carries the full `webhook_url` only for a request with that nonce, and the webhook host otherwise. `custom_params` is accepted as a comma-separated string or a list of names; `key` and `order` are reserved names and return 400.
 - `POST /links` returns 400 for the slug `0`, or a label that turns into it.
-- Preset ids are the URL-encoded preset name, with `--` in place of `%` (`日本` is `--e6--97--a5--e6--9c--ac`). A name of 200 or more URL-encoded characters is cut, and its id ends in `_` and 8 hex characters of a hash of the full name, so two long names with the same start keep separate presets.
+- A preset id is its name as a slug (`Paid Social` is `paid-social`), with `--` in place of each `%` of a non-ASCII character (`日本` is `--e6--97--a5--e6--9c--ac`). A name long enough to be cut (200 or more URL-encoded characters) gets `_` and 8 hex characters of a hash of the name appended, so two long names with the same start keep separate presets.
 - `POST /test-email` and `POST /test-webhook` return 429 when the same user sent the same test less than 30 seconds earlier. `POST /test-webhook` returns 400 with a message naming the `http_request_host_is_external` filter when WordPress refuses the saved webhook URL; nothing is sent and the 30-second wait does not start.
 
 ## Filter and action reference
