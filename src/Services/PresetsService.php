@@ -82,12 +82,16 @@ class PresetsService {
 	 * A preset stored under an older id format is moved to the id derived
 	 * from its name, so re-saving the same name replaces it.
 	 *
+	 * A name too long for its id to hold all of it is rejected, since a
+	 * different name with the same start would get the same id and replace
+	 * it. A preset already saved under such a name can still be re-saved.
+	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result, runs under the presets option lock, restricts the id to `[a-z0-9_-]`, encodes non-ASCII names so they never share an id with an ASCII name, and moves presets stored under older ids to their name's id.
+	 * @since 1.1.0 Moved from RestController::create_preset(); takes an input array and returns a Result, runs under the presets option lock, restricts the id to `[a-z0-9_-]`, encodes non-ASCII names so they never share an id with an ASCII name, moves presets stored under older ids to their name's id, and rejects a new name too long for its id to hold all of it.
 	 *
 	 * @param array<string, mixed> $input Keys `name`, `utm_source`, `utm_medium`, `utm_term`, `utm_content`.
 	 *
-	 * @return Result The saved preset with its `id` (201), a 400 error when the name is empty, or a 503 error when the lock times out.
+	 * @return Result The saved preset with its `id` (201), a 400 error when the name is empty or too long, or a 503 error when the lock times out.
 	 */
 	public static function create( array $input ): Result {
 		$name = sanitize_text_field( InputValue::string( $input, 'name' ) );
@@ -106,10 +110,20 @@ class PresetsService {
 			$preset[ $key ] = UtmNormalizer::normalize( sanitize_text_field( InputValue::string( $input, $key ) ) );
 		}
 
+		$cut = self::id_is_cut( $name );
+
 		return OptionLock::run(
 			self::OPTION,
-			static function () use ( $id, $preset ): Result {
-				$presets        = self::stored();
+			static function () use ( $id, $preset, $cut ): Result {
+				$presets = self::stored();
+				if ( $cut && ( $presets[ $id ]['name'] ?? null ) !== $preset['name'] ) {
+					return Result::error(
+						'utmatra_preset_name_too_long',
+						__( 'This preset name is too long. Please use a shorter name.', 'utmatra-utm-attribution-and-tracking' ),
+						400
+					);
+				}
+
 				$presets[ $id ] = $preset;
 				update_option( self::OPTION, $presets );
 
@@ -135,6 +149,25 @@ class PresetsService {
 	 */
 	private static function id_for( string $name ): string {
 		return sanitize_key( str_replace( '%', '--', sanitize_title( $name ) ) );
+	}
+
+	/**
+	 * Whether a name is too long for its id to hold all of it.
+	 *
+	 * WordPress's sanitize_title() cuts the URL-encoded name at 200 characters (about 22
+	 * Japanese characters), so two long names with the same start get the
+	 * same id. Adding a character to a name that was cut changes nothing,
+	 * which this checks against core's own sanitize_title(). A name of
+	 * exactly 200 encoded characters also counts as cut.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $name Preset name.
+	 *
+	 * @return bool True when the id would not hold the whole name.
+	 */
+	private static function id_is_cut( string $name ): bool {
+		return sanitize_title( $name ) === sanitize_title( $name . 'z' );
 	}
 
 	/**

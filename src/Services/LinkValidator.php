@@ -37,6 +37,16 @@ class LinkValidator {
 	private const RESERVED_SLUGS = array( 'incoming', 'visit', 'order', 'lead' );
 
 	/**
+	 * An explicit slug: the characters the `/go/{slug}/` rewrite rule matches,
+	 * at most 64 of them (the click column width).
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string
+	 */
+	private const SLUG_PATTERN = '/^[a-z0-9_-]{1,64}$/D';
+
+	/**
 	 * The UTM fields a link stores.
 	 *
 	 * @since 1.1.0
@@ -52,13 +62,16 @@ class LinkValidator {
 	 * slug is empty, `0` (the redirect handler treats it as no slug, so the
 	 * link would never redirect or record a click) or reserved (`incoming`,
 	 * `visit`, `order` and `lead` name event kinds in the events table).
+	 * An explicit `id` must be at most 64 of the characters the `/go/{slug}/`
+	 * rewrite rule matches (lowercase letters, digits, `-` and `_`); only a
+	 * slug derived from the label is cut to fit.
 	 * Whether the slug is free is the caller's check.
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Caps the slug at 64 characters, the click column width,
 	 *              suffixing a derived slug that collides with a different
 	 *              label after the cut.
-	 * @since 1.1.0 Moved from RestController::create_link(); rejects the slug 0.
+	 * @since 1.1.0 Moved from RestController::create_link(); rejects the slug 0 and an explicit id longer than 64 characters or with characters the redirect cannot match.
 	 *
 	 * @param array<string, mixed> $input Link input with `id` and `label`.
 	 *
@@ -67,7 +80,17 @@ class LinkValidator {
 	public static function slug( array $input ) {
 		$label    = sanitize_text_field( InputValue::string( $input, 'label' ) );
 		$id_param = InputValue::string( $input, 'id' );
-		$id       = sanitize_key( '' !== $id_param ? $id_param : sanitize_title( $label ) );
+		// An explicit slug is saved as typed, so one the /go/{slug}/ rewrite
+		// rule cannot match, or too long for the click column, is rejected
+		// rather than silently rewritten.
+		if ( '' !== $id_param && 1 !== preg_match( self::SLUG_PATTERN, $id_param ) ) {
+			return Result::error(
+				'utmatra_invalid_slug',
+				__( 'A link slug may only contain up to 64 lowercase letters, numbers, dashes and underscores.', 'utmatra-utm-attribution-and-tracking' ),
+				400
+			);
+		}
+		$id = sanitize_key( '' !== $id_param ? $id_param : sanitize_title( $label ) );
 		// Clicks store link_id in a VARCHAR(64) column, so a longer slug would
 		// redirect but never match its own click rows. Cap it here, before the
 		// reserved and duplicate checks.
@@ -77,7 +100,7 @@ class LinkValidator {
 			// (a duplicated link adds " (copy)" at the end), so a derived slug
 			// that collides with another label after the cut gets a numeric
 			// suffix. The same label again still fails as a duplicate.
-			$existing = '' === $id_param ? LinkManager::get( $id ) : null;
+			$existing = LinkManager::get( $id );
 			if ( null !== $existing && ( $existing['label'] ?? '' ) !== $label ) {
 				$base = rtrim( substr( $id, 0, 60 ), '-_' );
 				for ( $n = 2; $n < 100; $n++ ) {

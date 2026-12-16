@@ -46,7 +46,7 @@ class CreatePreset implements AbilityDefinition {
 		$properties = array(
 			'name' => array(
 				'type'        => 'string',
-				'description' => __( 'Preset name; the preset id is derived from it.', 'utmatra-utm-attribution-and-tracking' ),
+				'description' => __( 'Preset name; the preset id is derived from it. A name whose URL-encoded form is 200 characters or longer (about 22 Japanese characters) is rejected.', 'utmatra-utm-attribution-and-tracking' ),
 			),
 		);
 		foreach ( PresetsService::UTM_FIELDS as $key ) {
