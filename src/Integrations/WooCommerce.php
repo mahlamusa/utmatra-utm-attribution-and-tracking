@@ -90,6 +90,19 @@ class WooCommerce {
 	public const META_AWAITING = '_utmatra_awaiting_payment';
 
 	/**
+	 * META_AWAITING value for an order to record without attribution.
+	 *
+	 * Set at checkout when Tracker::should_record_user() excludes the buyer
+	 * (a logged-in administrator by default): the order still counts once
+	 * paid, but with no first or last touch.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @var string
+	 */
+	public const AWAITING_UNATTRIBUTED = 'unattributed';
+
+	/**
 	 * Action Scheduler hook that delivers the order webhook asynchronously.
 	 *
 	 * @since 1.0.0
@@ -290,8 +303,17 @@ class WooCommerce {
 	 * The conversion is recorded by record_paid_conversion() once the order
 	 * is paid.
 	 *
+	 * A buyer Tracker::should_record_user() excludes (a logged-in
+	 * administrator, unless the `utmatra_track_logged_in_users` filter
+	 * returns true) gets no touches and no visitor id: the cookie holds their
+	 * own test visits. The order is flagged AWAITING_UNATTRIBUTED so it still
+	 * counts once paid. The decision is made here because checkout is the
+	 * only request that runs as the buyer; payment may run as a gateway
+	 * callback or as an administrator changing the status.
+	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Records the conversion on payment instead of at checkout.
+	 * @since 1.1.0 Attaches no touches when the buyer is excluded by Tracker::should_record_user().
 	 * @param WC_Order $order The order to attach attribution to.
 	 * @param bool     $save  Whether to call save() (true for the Store API path, where the order is already persisted).
 	 * @return void
@@ -306,14 +328,18 @@ class WooCommerce {
 			return;
 		}
 
-		$order->update_meta_data( self::META_FIRST, Attribution::get_first() );
-		$order->update_meta_data( self::META_LAST, Attribution::get_last() );
+		if ( Tracker::should_record_user() ) {
+			$order->update_meta_data( self::META_FIRST, Attribution::get_first() );
+			$order->update_meta_data( self::META_LAST, Attribution::get_last() );
 
-		$visitor_id = Attribution::visitor_id();
-		if ( '' !== $visitor_id ) {
-			$order->update_meta_data( self::META_VISITOR, $visitor_id );
+			$visitor_id = Attribution::visitor_id();
+			if ( '' !== $visitor_id ) {
+				$order->update_meta_data( self::META_VISITOR, $visitor_id );
+			}
+			$order->update_meta_data( self::META_AWAITING, 1 );
+		} else {
+			$order->update_meta_data( self::META_AWAITING, self::AWAITING_UNATTRIBUTED );
 		}
-		$order->update_meta_data( self::META_AWAITING, 1 );
 
 		if ( $save ) {
 			$order->save();
@@ -358,7 +384,12 @@ class WooCommerce {
 	 * queued as an async action (sent inline when Action Scheduler is not
 	 * loaded).
 	 *
+	 * An order flagged AWAITING_UNATTRIBUTED at checkout is recorded with
+	 * no touch: no campaign values, no visitor id, and a channel classified
+	 * from the empty referrer.
+	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Records orders flagged AWAITING_UNATTRIBUTED with no touch.
 	 * @param int|string $order_id The paid order's id.
 	 * @return void
 	 */
@@ -371,8 +402,9 @@ class WooCommerce {
 			return;
 		}
 
-		$last = $order->get_meta( self::META_LAST );
-		if ( ! is_array( $last ) || empty( $last ) ) {
+		$unattributed = self::AWAITING_UNATTRIBUTED === $order->get_meta( self::META_AWAITING );
+		$last         = $unattributed ? array() : $order->get_meta( self::META_LAST );
+		if ( ! $unattributed && ( ! is_array( $last ) || empty( $last ) ) ) {
 			return;
 		}
 

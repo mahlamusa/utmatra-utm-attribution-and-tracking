@@ -386,8 +386,13 @@ class ConversionWebhook {
 	 * entries of 1,000 characters) — no second truncation happens here.
 	 * WooCommerce order keys are removed (see without_order_keys()).
 	 *
+	 * The payload is built in the submitting visitor's own request, so the
+	 * first touch and visitor id come from their cookies; both are left
+	 * empty for a visitor Tracker::should_record_user() excludes, whose
+	 * record Recorder::record() already gave an empty `posted`.
+	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Removes WooCommerce order keys from the payload.
+	 * @since 1.1.0 Removes WooCommerce order keys from the payload; sends no first touch or visitor id for a visitor excluded by Tracker::should_record_user().
 	 * @param string               $integration Integration slug.
 	 * @param array<string, mixed> $record     The recorded lead.
 	 * @return array<string, mixed>
@@ -396,6 +401,7 @@ class ConversionWebhook {
 		$form_id    = $record['form_id'] ?? null;
 		$form_title = $record['form_title'] ?? null;
 		$page_url   = $record['page_url'] ?? null;
+		$attributed = Tracker::should_record_user();
 
 		$payload = array(
 			'event'       => 'lead',
@@ -404,10 +410,10 @@ class ConversionWebhook {
 			'form_id'     => is_scalar( $form_id ) ? (string) $form_id : '',
 			'form_title'  => is_scalar( $form_title ) ? (string) $form_title : '',
 			'fields'      => isset( $record['fields'] ) && is_array( $record['fields'] ) ? $record['fields'] : array(),
-			'first_touch' => Attribution::get_first(),
+			'first_touch' => $attributed ? Attribution::get_first() : array(),
 			'last_touch'  => isset( $record['posted'] ) && is_array( $record['posted'] ) ? $record['posted'] : array(),
 			'page_url'    => is_scalar( $page_url ) ? (string) $page_url : '',
-			'visitor_id'  => Attribution::visitor_id(),
+			'visitor_id'  => $attributed ? Attribution::visitor_id() : '',
 			'timestamp'   => isset( $record['created_at'] ) && is_numeric( $record['created_at'] ) ? (int) $record['created_at'] : time(),
 		);
 

@@ -24,6 +24,7 @@
 
 namespace Utmatra\Insights;
 
+use Utmatra\Services\Support\InputValue;
 use Utmatra\Services\Support\OrderKeyStripper;
 use Utmatra\Tracking\Attribution;
 use Utmatra\Tracking\Tracker;
@@ -100,8 +101,15 @@ class Recorder {
 	 * carrying the record with the sanitised `page_url` the row stored, less
 	 * any WooCommerce order key (see listener_record()).
 	 *
+	 * A lead from a visitor Tracker::should_record_user() excludes (a
+	 * logged-in administrator, unless the `utmatra_track_logged_in_users`
+	 * filter returns true) is recorded with an empty `posted` and no visitor
+	 * id: the cookie holds their own test visits. Leads are recorded in the
+	 * submitting visitor's own request, so the check sees the right user.
+	 * Records with `'is_lead' => false` are left as given.
+	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Accepts an optional `lead_id`, stored in the event meta; the action no longer receives WooCommerce order keys in `page_url` or `posted`.
+	 * @since 1.1.0 Accepts an optional `lead_id`, stored in the event meta; the action no longer receives WooCommerce order keys in `page_url` or `posted`; a lead from a visitor excluded by Tracker::should_record_user() carries no touch.
 	 *
 	 * @param string               $integration Integration slug, e.g. 'contact-form-7', 'gravity-forms', 'ninja-forms', 'elementor', 'woocommerce'.
 	 * @param array<string, mixed> $record_data Record data. Expected keys: form_id (int|string), form_title (string), posted (array<string,string> attribution data — same shape TrafficSource::classify() expects), created_at (int, Unix timestamp), lead_id (optional int|string, the caller's own id for the submission; stored in the event meta), fields (optional array<string, string|array> submitted values keyed by label; never stored), is_lead (optional bool, default true), page_url (optional string; resolved from the referer when absent).
@@ -114,6 +122,11 @@ class Recorder {
 		$record_data['fields'] = self::clean_fields( $fields );
 
 		$is_lead = ! isset( $record_data['is_lead'] ) || false !== $record_data['is_lead'];
+
+		$attributed = ! $is_lead || Tracker::should_record_user();
+		if ( ! $attributed ) {
+			$record_data['posted'] = array();
+		}
 
 		$page_url = self::resolve_page_url( $record_data );
 
@@ -138,7 +151,9 @@ class Recorder {
 		self::save( $all );
 
 		if ( $is_lead ) {
-			self::record_lead_event( $integration, $record_data, $page_url );
+			// Conversion rows never set or honour the dedup transient, matching
+			// the WooCommerce order path.
+			Tracker::record( self::lead_event( $integration, $record_data, $page_url, $attributed ) );
 
 			/**
 			 * Fires after an attributed form submission has been recorded as a
@@ -148,9 +163,11 @@ class Recorder {
 			 * sanitised `page_url` stored on the event row; the field values
 			 * are not stored anywhere by the plugin itself. `page_url` and the
 			 * `posted` attribution values never hold a WooCommerce order key.
+			 * `posted` is empty for a visitor Tracker::should_record_user()
+			 * excludes.
 			 *
 			 * @since 1.0.0
-			 * @since 1.1.0 `page_url` and `posted` no longer hold WooCommerce order keys.
+			 * @since 1.1.0 `page_url` and `posted` no longer hold WooCommerce order keys; `posted` is empty for a visitor excluded by Tracker::should_record_user().
 			 *
 			 * @param string               $integration Integration slug.
 			 * @param array<string, mixed> $record_data The record: form_id, form_title, posted, created_at, page_url and fields (always an array).
@@ -182,7 +199,7 @@ class Recorder {
 	}
 
 	/**
-	 * Insert the `link_id = 'lead'` conversion event row for a recorded lead.
+	 * Build the `link_id = 'lead'` conversion event row for a recorded lead.
 	 *
 	 * The row mirrors the WooCommerce order conversion's shape: built from
 	 * the last touch (`posted`), no order total, and the channel passed
@@ -190,17 +207,19 @@ class Recorder {
 	 * (or absent for admin-ajax/REST submissions), never the campaign that
 	 * brought the visitor. Form metadata, and the caller's `lead_id` when the
 	 * record carries one, travel in the `meta` JSON column; the submitted
-	 * field values never reach the table.
+	 * field values never reach the table. An unattributed lead gets no
+	 * visitor id, so it joins no journey.
 	 *
 	 * @since 1.0.0
-	 * @since 1.1.0 Stores the record's `lead_id` in the meta.
+	 * @since 1.1.0 Stores the record's `lead_id` in the meta; returns the row instead of inserting it; an unattributed lead gets no visitor id.
 	 *
 	 * @param string               $integration Integration slug.
 	 * @param array<string, mixed> $record_data The record (cleaned `fields` included; unused here).
 	 * @param string               $page_url    Sanitised page URL stored as the row's destination.
-	 * @return void
+	 * @param bool                 $attributed  Whether the lead carries the visitor's attribution.
+	 * @return array<string, mixed> The event data for Tracker::record().
 	 */
-	private static function record_lead_event( string $integration, array $record_data, string $page_url ): void {
+	private static function lead_event( string $integration, array $record_data, string $page_url, bool $attributed ): array {
 		$posted = isset( $record_data['posted'] ) && is_array( $record_data['posted'] ) ? $record_data['posted'] : array();
 
 		$event = array(
@@ -214,13 +233,13 @@ class Recorder {
 			'channel'       => isset( $posted['ch'] ) && is_scalar( $posted['ch'] ) ? (string) $posted['ch'] : '',
 			'meta'          => array(
 				'integration' => $integration,
-				'form_id'     => is_scalar( $record_data['form_id'] ?? '' ) ? (string) $record_data['form_id'] : '',
-				'form_title'  => is_scalar( $record_data['form_title'] ?? '' ) ? (string) $record_data['form_title'] : '',
+				'form_id'     => InputValue::string( $record_data, 'form_id' ),
+				'form_title'  => InputValue::string( $record_data, 'form_title' ),
 			),
-			'visitor_id'    => Attribution::visitor_id(),
+			'visitor_id'    => $attributed ? Attribution::visitor_id() : '',
 		);
 
-		$lead_id = is_scalar( $record_data['lead_id'] ?? '' ) ? (string) $record_data['lead_id'] : '';
+		$lead_id = InputValue::string( $record_data, 'lead_id' );
 		if ( '' !== $lead_id ) {
 			$event['meta']['lead_id'] = $lead_id;
 		}
@@ -229,9 +248,7 @@ class Recorder {
 			$event[ $key ] = isset( $posted[ $key ] ) && is_scalar( $posted[ $key ] ) ? (string) $posted[ $key ] : '';
 		}
 
-		// Conversion rows never set or honour the dedup transient, matching
-		// the WooCommerce order path.
-		Tracker::record( $event );
+		return $event;
 	}
 
 	/**
