@@ -20,6 +20,7 @@ namespace Utmatra\Admin;
 use Utmatra\Capabilities;
 use Utmatra\Insights\Insights;
 use Utmatra\Insights\Recorder;
+use Utmatra\Services\Support\OrderKeyStripper;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -123,13 +124,20 @@ class DashboardWidget {
 	/**
 	 * Render one lead row.
 	 *
+	 * The stored attribution values keep any WooCommerce order key a lead
+	 * page carried; the row is classified and shown without it (see
+	 * OrderKeyStripper::strip_values()).
+	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Leaves WooCommerce order keys out of the attribution values shown.
+	 *
 	 * @param string               $integration Integration slug.
 	 * @param array<string, mixed> $record      Stored lead record (see Recorder::record() for the expected shape).
+	 *
 	 * @return void
 	 */
 	private static function render_lead_row( string $integration, array $record ): void {
-		$posted = isset( $record['posted'] ) && is_array( $record['posted'] ) ? $record['posted'] : array();
+		$posted = isset( $record['posted'] ) && is_array( $record['posted'] ) ? OrderKeyStripper::strip_values( $record['posted'] ) : array();
 		$result = Insights::classify( $posted );
 
 		$form_title = isset( $record['form_title'] ) ? (string) $record['form_title'] : '';
