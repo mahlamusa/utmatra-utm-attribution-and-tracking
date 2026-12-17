@@ -9,3 +9,4 @@ specs/
 .zcodeignore
 /vendor
 /tests/snapshot/
+/reports/
