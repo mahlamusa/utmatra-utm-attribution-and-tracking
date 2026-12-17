@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * link, so it must never leave the site in a URL the plugin returns or
  * sends. Used by EventRow, EventsService and EventsExportService for event
  * destinations, referrers and custom or meta values, by StatsBreakdowns
- * for landing page labels, by ConversionWebhook for the payload and by
+ * for landing page and UTM labels (also in the weekly email), by
+ * ConversionWebhook for the payload and by
  * Recorder for the `utmatra_lead_recorded` record.
  *
  * @since 1.1.0

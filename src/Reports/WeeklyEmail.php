@@ -18,6 +18,7 @@ namespace Utmatra\Reports;
 
 use Utmatra\DB\Schema;
 use Utmatra\Scheduler;
+use Utmatra\Services\StatsBreakdowns;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -132,9 +133,12 @@ class WeeklyEmail {
 	 * Build the inline-styled HTML body for the past 7 days.
 	 *
 	 * Untagged landing visits (`link_id = 'visit'`) are not clicks and stay
-	 * out of the totals.
+	 * out of the totals. Campaign and source labels lose WooCommerce order
+	 * keys (see StatsBreakdowns::top_labels()).
 	 *
 	 * @since 1.0.0
+	 * @since 1.1.0 Campaign and source labels lose WooCommerce order keys.
+	 *
 	 * @return string
 	 */
 	private static function build_html(): string {
@@ -157,50 +161,26 @@ class WeeklyEmail {
 			)
 		);
 
-		$top_campaigns = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT utm_campaign AS label, COUNT(*) AS count
-				 FROM {$table}
-				 WHERE clicked_at >= %s AND is_conversion = 0 AND utm_campaign != ''
-				 GROUP BY utm_campaign
-				 ORDER BY count DESC
-				 LIMIT 5",
-				$since
-			),
-			ARRAY_A
-		);
+		// phpcs:enable
 
-		$top_sources = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT utm_source AS label, COUNT(*) AS count
-				 FROM {$table}
-				 WHERE clicked_at >= %s AND is_conversion = 0 AND utm_source != ''
-				 GROUP BY utm_source
-				 ORDER BY count DESC
-				 LIMIT 5",
-				$since
-			),
-			ARRAY_A
-		);
+		// Labels lose WooCommerce order keys, as on the dashboard.
+		$click_where   = $wpdb->prepare( 'clicked_at >= %s AND is_conversion = 0', $since );
+		$top_campaigns = StatsBreakdowns::top_labels( $table, 'utm_campaign', 'COUNT(*) AS count', $click_where, 'count', 5 );
+		$top_sources   = StatsBreakdowns::top_labels( $table, 'utm_source', 'COUNT(*) AS count', $click_where, 'count', 5 );
 
 		$revenue = array();
 		if ( class_exists( 'WooCommerce' ) ) {
 			// Order conversion rows only: lead conversions carry no order
 			// total and must not inflate the order counts.
-			$revenue = $wpdb->get_results(
-				$wpdb->prepare(
-					"SELECT utm_campaign AS label, COUNT(*) AS orders, SUM(order_total) AS revenue
-					 FROM {$table}
-					 WHERE clicked_at >= %s AND is_conversion = 1 AND link_id != 'lead' AND utm_campaign != ''
-					 GROUP BY utm_campaign
-					 ORDER BY revenue DESC
-					 LIMIT 5",
-					$since
-				),
-				ARRAY_A
+			$revenue = StatsBreakdowns::top_labels(
+				$table,
+				'utm_campaign',
+				'COUNT(*) AS orders, SUM(order_total) AS revenue',
+				$wpdb->prepare( "clicked_at >= %s AND is_conversion = 1 AND link_id != 'lead'", $since ),
+				'revenue',
+				5
 			);
 		}
-		// phpcs:enable
 
 		$heading_style = 'font-size:15px;color:#1d2327;margin:24px 0 8px;';
 
