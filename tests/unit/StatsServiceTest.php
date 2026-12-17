@@ -42,6 +42,9 @@ return array(
 		$GLOBALS['utmatra_test']['db_col'] = array( 'autumn', 'autumn?key=wc_order_x', 'spring', 'spring/wc_order_y', 'summer', 'wc_order_z' );
 		utmatra_assert_same( array( 'autumn', 'spring', 'summer' ), StatsService::get( 30, '', '2025-03-01', '2025-03-07' )['campaigns'] );
 
+		$GLOBALS['utmatra_test']['db_col'] = array( 'Autumn', 'SPRING?key=wc_order_x', 'spring', 'summer#key=wc_order_y' );
+		utmatra_assert_same( array( 'Autumn', 'SPRING', 'summer' ), StatsService::get( 30, '', '2025-03-01', '2025-03-07' )['campaigns'], 'a name equal to another but for case is listed once' );
+
 		$GLOBALS['utmatra_test']['db_col'] = array( 'Autumn', 'spring', 'wcag' );
 		utmatra_assert_same( array( 'Autumn', 'spring', 'wcag' ), StatsService::get( 30, '', '2025-03-01', '2025-03-07' )['campaigns'] );
 	},
