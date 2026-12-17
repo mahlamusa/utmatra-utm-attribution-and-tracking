@@ -135,27 +135,25 @@ return array(
 		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['queries'] ) );
 		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][0], 'LIMIT 10' ) );
 	},
-	'a full page without a key is returned as queried when no label may hold one' => static function () {
+	'a full page without a key is returned as queried with one query' => static function () {
 		$rows = utmatra_test_count_rows( array( 'spring' => 3, 'summer' => 2, 'autumn' => 1 ) );
 		utmatra_test_serve_rows( $rows );
 		utmatra_assert_same( array_slice( $rows, 0, 2 ), utmatra_test_top_campaigns( 2 ) );
-		utmatra_assert_same( 2, count( $GLOBALS['utmatra_test']['queries'] ) );
-		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][1], "LOCATE( 'wc_', LOWER( utm_campaign ) )" ) );
+		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['queries'] ) );
 	},
-	'a full page is returned as queried when the probed labels hold no key' => static function () {
-		$rows = utmatra_test_count_rows( array( 'spring' => 3, 'summer' => 2, 'wcag' => 2 ) );
+	'a keyed label below the cut is not looked for' => static function () {
+		$rows = utmatra_test_count_rows( array( 'spring' => 5, 'summer' => 4, 'Spring/wc_order_x' => 3 ) );
 		utmatra_test_serve_rows( $rows );
-		$GLOBALS['utmatra_test']['db_var'] = '1';
 		utmatra_assert_same( array_slice( $rows, 0, 2 ), utmatra_test_top_campaigns( 2 ) );
-		utmatra_assert_same( 3, count( $GLOBALS['utmatra_test']['queries'] ) );
+		utmatra_assert_same( 1, count( $GLOBALS['utmatra_test']['queries'] ) );
 	},
-	'a keyed label below the cut merges into its label and is ranked by the sum' => static function () {
-		utmatra_test_serve_rows( utmatra_test_count_rows( array( 'spring' => 5, 'summer' => 4, 'Autumn' => 3, 'autumn/wc_order_x' => 3 ) ) );
-		$GLOBALS['utmatra_test']['db_var'] = '1';
+	'a keyed label in the top merges with its label below the cut and is ranked by the sum' => static function () {
+		utmatra_test_serve_rows( utmatra_test_count_rows( array( 'spring' => 5, 'autumn/wc_order_x' => 4, 'summer' => 3, 'Autumn' => 3 ) ) );
 		utmatra_assert_same(
-			utmatra_test_count_rows( array( 'Autumn' => 6, 'spring' => 5 ) ),
+			utmatra_test_count_rows( array( 'autumn' => 7, 'spring' => 5 ) ),
 			utmatra_test_top_campaigns( 2 )
 		);
+		utmatra_assert_same( 2, count( $GLOBALS['utmatra_test']['queries'] ) );
 		utmatra_assert_false( strpos( end( $GLOBALS['utmatra_test']['queries'] ), 'LIMIT' ) );
 	},
 	'keyed labels in the top lose the key, merge, keep ties in query order and drop when only a key' => static function () {

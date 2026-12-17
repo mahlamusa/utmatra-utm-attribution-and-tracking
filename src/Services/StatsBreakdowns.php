@@ -19,8 +19,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * One query per breakdown (source, campaign, medium, device, channel,
  * landing page, platform, referrer, revenue by campaign), moved from
- * RestController::get_stats() with the SQL unchanged. Landing pages lose
- * WooCommerce order keys (see by_landing()). Used by StatsService.
+ * RestController::get_stats() with the SQL unchanged. Landing page, source,
+ * campaign, medium and revenue labels lose WooCommerce order keys (see
+ * without_order_keys()). Used by StatsService and WeeklyEmail.
  *
  * @since 1.1.0
  */
@@ -32,10 +33,8 @@ class StatsBreakdowns {
 	 * Passive incoming visits only (redirect-link rows store the outbound
 	 * destination, not a landing page). The query string is stripped so UTM
 	 * variants of one URL group into a single row. A label can still hold an
-	 * order key in a fragment or path segment; when one of the top labels
-	 * does, every label is fetched, stripped (see OrderKeyStripper::strip())
-	 * and labels made equal by it are merged before ranking, so the extra
-	 * work is only done when a key is shown.
+	 * order key in a fragment or path segment, which is removed (see
+	 * without_order_keys()).
 	 *
 	 * @since 1.1.0
 	 *
@@ -46,38 +45,21 @@ class StatsBreakdowns {
 	 * @return array<int, array{label: string, count: string}>
 	 */
 	private static function by_landing( string $table, string $click_where, int $limit ): array {
-		global $wpdb;
-
 		$sql = "SELECT SUBSTRING_INDEX( destination, '?', 1 ) AS label, COUNT(*) AS count
 			 FROM {$table}
 			 WHERE {$click_where} AND link_id = 'incoming' AND destination != ''
 			 GROUP BY SUBSTRING_INDEX( destination, '?', 1 )
 			 ORDER BY count DESC";
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table/$click_where are built through esc_sql()/$wpdb->prepare(), $limit is an int
-		$rows = (array) $wpdb->get_results( $sql . ' LIMIT ' . $limit, ARRAY_A );
 
-		if ( ! self::has_order_key( $rows ) ) {
-			return $rows;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same query as above, without the limit
-		return self::merged( (array) $wpdb->get_results( $sql, ARRAY_A ), 'count', $limit );
+		return self::without_order_keys( $sql, 'count', $limit );
 	}
 
 	/**
 	 * The top labels of one column, without WooCommerce order keys.
 	 *
 	 * Runs `SELECT {$column} AS label, {$aggregates}` grouped by the column,
-	 * highest `$rank` first, as the plain LIMIT query, and returns its rows
-	 * unchanged unless a label in the period holds an order key (a UTM value
-	 * copied from an order link, say). Then every label is fetched, stripped
-	 * (see OrderKeyStripper::strip_values()) and labels made equal by it are
-	 * merged before ranking, so a keyed label below the cut that merges into
-	 * another is ranked by its merged numbers. Labels left empty are dropped.
-	 * A probe for `wc_` or `%` in the column (every order key prefix starts
-	 * with `wc_`, and an encoded one holds `%`) is only run when the LIMIT
-	 * query returned a full page without a key, so data without keys gets
-	 * the same rows as before for one extra cheap query at most.
+	 * highest `$rank` first, as a LIMIT query (see without_order_keys()), so
+	 * data without keys gets the same rows as before from the same query.
 	 *
 	 * @since 1.1.0
 	 *
@@ -91,31 +73,46 @@ class StatsBreakdowns {
 	 * @return array<int, array<string, string>> Rows keyed `label` plus the aggregate aliases.
 	 */
 	public static function top_labels( string $table, string $column, string $aggregates, string $where, string $rank, int $limit ): array {
-		global $wpdb;
-
 		$sql = "SELECT {$column} AS label, {$aggregates}
 			 FROM {$table}
 			 WHERE {$where} AND {$column} != ''
 			 GROUP BY {$column}
 			 ORDER BY {$rank} DESC";
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table/$where are built through esc_sql()/$wpdb->prepare(), $column/$aggregates/$rank are trusted literals, $limit is an int
+
+		return self::without_order_keys( $sql, $rank, $limit );
+	}
+
+	/**
+	 * The top rows of a ranked label query, without WooCommerce order keys.
+	 *
+	 * Runs the query with a LIMIT and returns its rows unchanged unless one
+	 * of their labels holds an order key (a UTM value or landing page copied
+	 * from an order link, say). Then every label is fetched, stripped (see
+	 * merged()) and labels made equal by it are merged before ranking, so
+	 * the extra work is only done when a key would be shown. A keyed label
+	 * below the cut is not looked for: it is never shown, and the label it
+	 * would merge into keeps the numbers of its own rows.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $sql   Trusted query selecting `label` plus aggregates, ordered by `$rank` descending, without a LIMIT.
+	 * @param string $rank  Alias of the aggregate the query is ordered by.
+	 * @param int    $limit Number of rows returned.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	private static function without_order_keys( string $sql, string $rank, int $limit ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- built by the callers from esc_sql()/$wpdb->prepare() parts and trusted literals, $limit is an int
 		$rows = (array) $wpdb->get_results( $sql . ' LIMIT ' . $limit, ARRAY_A );
 
 		if ( ! self::has_order_key( $rows ) ) {
-			if ( count( $rows ) < $limit ) {
-				return $rows;
-			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same trusted parts as above
-			$probe = $wpdb->get_var( "SELECT 1 FROM {$table} WHERE {$where} AND ( LOCATE( 'wc_', LOWER( {$column} ) ) > 0 OR LOCATE( '%', {$column} ) > 0 ) LIMIT 1" );
-			if ( '1' !== (string) $probe ) {
-				return $rows;
-			}
+			return $rows;
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same query as above, without the limit
-		$all = (array) $wpdb->get_results( $sql, ARRAY_A );
-
-		return self::has_order_key( $all ) ? self::merged( $all, $rank, $limit ) : $rows;
+		return self::merged( (array) $wpdb->get_results( $sql, ARRAY_A ), $rank, $limit );
 	}
 
 	/**
@@ -140,9 +137,9 @@ class StatsBreakdowns {
 	/**
 	 * Rows with their labels stripped of order keys, merged and ranked.
 	 *
-	 * Labels equal after stripping (ignoring ASCII case, as the database
-	 * groups them) are merged: the first one's text is kept and the other
-	 * fields are added up. Labels left empty are dropped. A stable sort keeps
+	 * Labels are stripped with OrderKeyStripper::strip_values(). Labels equal
+	 * after stripping (ignoring ASCII case, as the database groups them) are
+	 * merged: the first one's text is kept and the other fields are added up. Labels left empty are dropped. A stable sort keeps
 	 * the query's order for equal values.
 	 *
 	 * @since 1.1.0
