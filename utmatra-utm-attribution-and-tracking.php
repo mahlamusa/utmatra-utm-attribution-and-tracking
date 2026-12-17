@@ -3,7 +3,7 @@
  * Plugin Name:       Utmatra - UTM Attribution and Tracking
  * Plugin URI:        https://github.com/mahlamusa/utmatra-utm-attribution-and-tracking
  * Description:       Track UTM-tagged links, click IDs, and first/last-touch attribution across form leads and WooCommerce orders, with a live Chart.js dashboard.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Author:            Lindeni Mahlalela
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
@@ -18,7 +18,7 @@
 defined( 'ABSPATH' ) || exit;
 
 // Plugin constants.
-define( 'UTMATRA_VERSION', '1.0.0' );
+define( 'UTMATRA_VERSION', '1.1.0' );
 define( 'UTMATRA_FILE', __FILE__ );
 define( 'UTMATRA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'UTMATRA_URL', plugin_dir_url( __FILE__ ) );

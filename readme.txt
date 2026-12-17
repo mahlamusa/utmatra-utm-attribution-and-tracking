@@ -4,7 +4,7 @@ Tags:              utm, analytics, attribution, woocommerce, tracking
 Requires at least: 6.9
 Tested up to:      7.2
 Requires PHP:      8.0
-Stable tag:        1.0.0
+Stable tag:        1.1.0
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -230,7 +230,7 @@ On WooCommerce sites, WooCommerce sends users without `edit_posts`, `manage_wooc
 2. Links: tracked short links with their campaign, source and medium, click counts and redirect URLs.
 3. Journeys: recent orders and form leads with their first and last touch, expandable into the full touch timeline.
 4. Add tracked link: UTM fields with presets, the generated short link, and a build-a-URL-only mode.
-5. Settings: tracking, custom parameters, data retention, attribution window, consent, weekly report and webhooks.
+5. Settings: tracking, custom parameters, data retention, attribution window, the switch that lets AI agents change settings, consent, weekly report and webhooks.
 6. Tracking Doctor: local checks for caching, consent, cookies, form coverage and WooCommerce attribution.
 7. Short links and QR codes: each tracked link gets a pretty /go/ short link and a QR code generated in the browser, with a PNG download.
 8. UTM naming presets: a saved preset fills source and medium in one click, and values are lowercased with spaces replaced by hyphens.
