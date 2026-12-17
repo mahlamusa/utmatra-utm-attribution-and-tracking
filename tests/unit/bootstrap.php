@@ -1494,12 +1494,12 @@ function wp_add_inline_script( $handle, $data, $position = 'after' ) {
  *
  * @since 1.1.0
  *
- * @param string $value Value.
+ * @param string|array $value Value.
  *
- * @return string
+ * @return string|array
  */
 function wp_unslash( $value ) {
-	return stripslashes( (string) $value );
+	return is_string( $value ) ? stripslashes( $value ) : $value;
 }
 
 /**
@@ -1507,13 +1507,13 @@ function wp_unslash( $value ) {
  *
  * @since 1.1.0
  *
- * @param string   $uuid    Value.
+ * @param mixed    $uuid    Value.
  * @param int|null $version Ignored; only v4 is checked.
  *
  * @return bool
  */
 function wp_is_uuid( $uuid, $version = null ) {
-	return 1 === preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', (string) $uuid );
+	return is_string( $uuid ) && 1 === preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid );
 }
 
 /**
