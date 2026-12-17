@@ -74,7 +74,7 @@ class StatsBreakdowns {
 	 * (see OrderKeyStripper::strip_values()) and labels made equal by it are
 	 * merged before ranking, so a keyed label below the cut that merges into
 	 * another is ranked by its merged numbers. Labels left empty are dropped.
-	 * A probe for `wc` or `%` in the column (every order key prefix starts
+	 * A probe for `wc_` or `%` in the column (every order key prefix starts
 	 * with `wc_`, and an encoded one holds `%`) is only run when the LIMIT
 	 * query returned a full page without a key, so data without keys gets
 	 * the same rows as before for one extra cheap query at most.
@@ -106,7 +106,7 @@ class StatsBreakdowns {
 				return $rows;
 			}
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.NoCaching,PluginCheck.Security.DirectDB.UnescapedDBParameter -- same trusted parts as above
-			$probe = $wpdb->get_var( "SELECT 1 FROM {$table} WHERE {$where} AND ( LOCATE( 'wc', LOWER( {$column} ) ) > 0 OR LOCATE( '%', {$column} ) > 0 ) LIMIT 1" );
+			$probe = $wpdb->get_var( "SELECT 1 FROM {$table} WHERE {$where} AND ( LOCATE( 'wc_', LOWER( {$column} ) ) > 0 OR LOCATE( '%', {$column} ) > 0 ) LIMIT 1" );
 			if ( '1' !== (string) $probe ) {
 				return $rows;
 			}

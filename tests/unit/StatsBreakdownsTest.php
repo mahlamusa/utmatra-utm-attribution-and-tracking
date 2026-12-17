@@ -140,7 +140,7 @@ return array(
 		utmatra_test_serve_rows( $rows );
 		utmatra_assert_same( array_slice( $rows, 0, 2 ), utmatra_test_top_campaigns( 2 ) );
 		utmatra_assert_same( 2, count( $GLOBALS['utmatra_test']['queries'] ) );
-		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][1], "LOCATE( 'wc', LOWER( utm_campaign ) )" ) );
+		utmatra_assert_true( false !== strpos( $GLOBALS['utmatra_test']['queries'][1], "LOCATE( 'wc_', LOWER( utm_campaign ) )" ) );
 	},
 	'a full page is returned as queried when the probed labels hold no key' => static function () {
 		$rows = utmatra_test_count_rows( array( 'spring' => 3, 'summer' => 2, 'wcag' => 2 ) );
