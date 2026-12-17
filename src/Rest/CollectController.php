@@ -96,12 +96,16 @@ class CollectController {
 	 * untagged landing visit (`visit=1`) while visit tracking is on and the
 	 * referrer is external, which records a `visit` row. Bot user agents
 	 * get a 200 with `recorded: false` so they learn nothing; duplicates
-	 * within the dedup window respond the same way. The optional `vid` field
-	 * (the beacon's `utmatra_vid` cookie value) stamps the row's visitor id,
-	 * and is dropped when it is not a well-formed UUID v4.
+	 * within the dedup window respond the same way, as does a visitor
+	 * Tracker::should_record_user() excludes (a logged-in administrator by
+	 * default), whose beacon may still fire from a page cached for guests.
+	 * The optional `vid` field (the beacon's `utmatra_vid` cookie value)
+	 * stamps the row's visitor id, and is dropped when it is not a
+	 * well-formed UUID v4.
 	 *
 	 * @since 1.0.0
 	 * @since 1.0.0 Passes the beacon's visitor id to the dedup check.
+	 * @since 1.1.0 Records nothing for a visitor excluded by Tracker::should_record_user().
 	 * @param WP_REST_Request $request REST request.
 	 * @return WP_REST_Response
 	 */
@@ -173,8 +177,9 @@ class CollectController {
 
 		// The beacon sends vid only once its cookie write is confirmed (it may
 		// be new this request), so it counts as established; the fetch
-		// fallback carries no cookies to read.
-		if ( Tracker::is_duplicate( $data, $data['visitor_id'] ) ) {
+		// fallback carries no cookies to read. An excluded visitor gets the
+		// same reply, checked last so a malformed request still gets its 400.
+		if ( ! Tracker::should_record_user() || Tracker::is_duplicate( $data, $data['visitor_id'] ) ) {
 			return new WP_REST_Response( array( 'recorded' => false ), 200 );
 		}
 
