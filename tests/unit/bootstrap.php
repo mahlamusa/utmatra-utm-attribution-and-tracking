@@ -902,6 +902,9 @@ class Utmatra_Test_Wpdb {
 	/**
 	 * Record the query and return the `db_rows` test state (no rows by default).
 	 *
+	 * When the `db_results` test state holds a callable, the rows it returns
+	 * for the query are returned instead.
+	 *
 	 * @since 1.1.0
 	 *
 	 * @param string $query  SQL.
@@ -911,6 +914,9 @@ class Utmatra_Test_Wpdb {
 	 */
 	public function get_results( $query, $output = 'OBJECT' ) {
 		$GLOBALS['utmatra_test']['queries'][] = $query;
+		if ( isset( $GLOBALS['utmatra_test']['db_results'] ) ) {
+			return ( $GLOBALS['utmatra_test']['db_results'] )( $query );
+		}
 		return $GLOBALS['utmatra_test']['db_rows'];
 	}
 
@@ -934,7 +940,7 @@ class Utmatra_Test_Wpdb {
 	}
 
 	/**
-	 * Record the query; return no values.
+	 * Record the query; return the `db_col` test state (no values by default).
 	 *
 	 * @since 1.1.0
 	 *
@@ -944,7 +950,7 @@ class Utmatra_Test_Wpdb {
 	 */
 	public function get_col( $query ) {
 		$GLOBALS['utmatra_test']['queries'][] = $query;
-		return array();
+		return $GLOBALS['utmatra_test']['db_col'] ?? array();
 	}
 
 	/**

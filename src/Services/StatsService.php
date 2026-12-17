@@ -12,6 +12,7 @@ namespace Utmatra\Services;
 use DateTimeImmutable;
 use Utmatra\DB\Schema;
 use Utmatra\Services\Support\DateRange;
+use Utmatra\Services\Support\OrderKeyStripper;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -105,6 +106,10 @@ class StatsService {
 			"SELECT DISTINCT utm_campaign FROM {$table} WHERE is_conversion = 0 AND utm_campaign != '' ORDER BY utm_campaign"
 		);
 		// phpcs:enable
+		// Names lose WooCommerce order keys; one left empty, or repeated but
+		// for ASCII case (as the database groups them), is dropped.
+		$campaigns = array_filter( OrderKeyStripper::strip_values( (array) $campaigns ), 'strlen' );
+		$campaigns = array_intersect_key( $campaigns, array_unique( array_map( 'strtolower', $campaigns ) ) );
 
 		return array_merge(
 			array( 'clicks_by_day' => $clicks_by_day ),
