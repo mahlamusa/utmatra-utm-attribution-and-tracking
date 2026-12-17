@@ -16,6 +16,7 @@ use Utmatra\Tracking\Tracker;
 
 define( 'ABSPATH', __DIR__ . '/' );
 define( 'LOGGED_IN_COOKIE', 'wordpress_logged_in_test' );
+define( 'MINUTE_IN_SECONDS', 60 );
 
 /**
  * Reset the stubbed WordPress state.
@@ -945,6 +946,22 @@ class Utmatra_Test_Wpdb {
 		$GLOBALS['utmatra_test']['queries'][] = $query;
 		return array();
 	}
+
+	/**
+	 * Record the row in the `inserted` test state.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string $table   Table name.
+	 * @param array  $data    Row.
+	 * @param array  $formats Ignored.
+	 *
+	 * @return int One row inserted.
+	 */
+	public function insert( $table, $data, $formats = array() ) {
+		$GLOBALS['utmatra_test']['inserted'][] = $data;
+		return 1;
+	}
 }
 $GLOBALS['wpdb'] = new Utmatra_Test_Wpdb();
 
@@ -1472,6 +1489,47 @@ function wp_add_inline_script( $handle, $data, $position = 'after' ) {
 	return true;
 }
 
+/**
+ * Stub of wp_unslash(); strips slashes from a string.
+ *
+ * @since 1.1.0
+ *
+ * @param string|array $value Value.
+ *
+ * @return string|array
+ */
+function wp_unslash( $value ) {
+	return is_string( $value ) ? stripslashes( $value ) : $value;
+}
+
+/**
+ * Stub of wp_is_uuid(); checks the UUID v4 shape.
+ *
+ * @since 1.1.0
+ *
+ * @param mixed    $uuid    Value.
+ * @param int|null $version Ignored; only v4 is checked.
+ *
+ * @return bool
+ */
+function wp_is_uuid( $uuid, $version = null ) {
+	return is_string( $uuid ) && 1 === preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid );
+}
+
+/**
+ * Stub of current_time(); the current UTC time in MySQL format.
+ *
+ * @since 1.1.0
+ *
+ * @param string $type Ignored.
+ * @param bool   $gmt  Ignored.
+ *
+ * @return string
+ */
+function current_time( $type, $gmt = false ) {
+	return gmdate( 'Y-m-d H:i:s' );
+}
+
 $utmatra_src = dirname( __DIR__, 2 ) . '/src/';
 require_once $utmatra_src . 'Tracking/Attribution.php';
 require_once $utmatra_src . 'Tracking/Tracker.php';
@@ -1492,6 +1550,7 @@ require_once $utmatra_src . 'Services/Support/EventRow.php';
 require_once $utmatra_src . 'Services/LinkValidator.php';
 require_once $utmatra_src . 'Services/PresetsService.php';
 require_once $utmatra_src . 'Services/LinksService.php';
+require_once $utmatra_src . 'Rest/CollectController.php';
 require_once $utmatra_src . 'Rest/Controllers/RequestInput.php';
 require_once $utmatra_src . 'Rest/Controllers/RouteArgs.php';
 require_once $utmatra_src . 'Rest/Controllers/LinksController.php';

@@ -70,35 +70,6 @@ if ( ! class_exists( 'WC_Order' ) ) {
 	}
 }
 
-if ( ! function_exists( 'wp_unslash' ) ) {
-	/**
-	 * Stub of wp_unslash().
-	 *
-	 * @since 1.1.0
-	 *
-	 * @param string|array $value Value to unslash.
-	 * @return string|array
-	 */
-	function wp_unslash( $value ) {
-		return is_string( $value ) ? stripslashes( $value ) : $value;
-	}
-}
-
-if ( ! function_exists( 'wp_is_uuid' ) ) {
-	/**
-	 * Stub of wp_is_uuid() for version 4 ids.
-	 *
-	 * @since 1.1.0
-	 *
-	 * @param mixed $uuid    Value to check.
-	 * @param int   $version UUID version (unused).
-	 * @return bool
-	 */
-	function wp_is_uuid( $uuid, $version = null ) {
-		return is_string( $uuid ) && 1 === preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $uuid );
-	}
-}
-
 /**
  * Give the request an attribution cookie and a visitor id cookie.
  *
